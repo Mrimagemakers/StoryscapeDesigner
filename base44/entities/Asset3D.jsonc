@@ -1,0 +1,62 @@
+{
+  "name": "Asset3D",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "file_url": {
+      "type": "string"
+    },
+    "file_type": {
+      "type": "string",
+      "enum": [
+        "glb",
+        "gltf",
+        "usdz",
+        "obj",
+        "fbx",
+        "png",
+        "mp4",
+        "mp3"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "characters",
+        "products",
+        "logos",
+        "education",
+        "environments",
+        "vehicles",
+        "food",
+        "props",
+        "portals",
+        "ui_buttons"
+      ]
+    },
+    "preview_image_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "linked_projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "file_size": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "name",
+    "file_type"
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "name": "GeoTag",
+  "type": "object",
+  "properties": {
+    "location_name": {
+      "type": "string"
+    },
+    "latitude": {
+      "type": "number"
+    },
+    "longitude": {
+      "type": "number"
+    },
+    "radius_feet": {
+      "type": "number",
+      "default": 150
+    },
+    "unlock_message": {
+      "type": "string"
+    },
+    "reward": {
+      "type": "string"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "ar_object_id": {
+      "type": "string"
+    },
+    "qr_required": {
+      "type": "boolean",
+      "default": false
+    },
+    "image_scan_required": {
+      "type": "boolean",
+      "default": false
+    },
+    "zone_type": {
+      "type": "string",
+      "enum": [
+        "scavenger_hunt",
+        "reward_location",
+        "event_zone",
+        "store_unlock",
+        "school_library",
+        "tourist_activation"
+      ],
+      "default": "scavenger_hunt"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive",
+        "scheduled"
+      ],
+      "default": "inactive"
+    }
+  },
+  "required": [
+    "location_name",
+    "latitude",
+    "longitude"
+  ]
+}

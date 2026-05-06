@@ -1,0 +1,70 @@
+{
+  "name": "ARScene",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Scene name"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Linked project ID"
+    },
+    "trigger_type": {
+      "type": "string",
+      "enum": [
+        "qr_code",
+        "image_marker",
+        "geo_location",
+        "hybrid_qr_geo",
+        "hybrid_image_geo"
+      ]
+    },
+    "trigger_image_url": {
+      "type": "string"
+    },
+    "model_3d_url": {
+      "type": "string"
+    },
+    "video_url": {
+      "type": "string"
+    },
+    "audio_url": {
+      "type": "string"
+    },
+    "text_overlay": {
+      "type": "string"
+    },
+    "button_label": {
+      "type": "string"
+    },
+    "button_url": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "animation_notes": {
+      "type": "string"
+    },
+    "cta_text": {
+      "type": "string"
+    },
+    "published_url": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published",
+        "archived"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "name",
+    "trigger_type"
+  ]
+}

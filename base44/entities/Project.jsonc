@@ -1,0 +1,61 @@
+{
+  "name": "Project",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Project name"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "ar_book",
+        "ar_poster",
+        "ar_banner",
+        "ar_menu",
+        "ar_business_card",
+        "ar_packaging",
+        "vr_scene",
+        "geo_hunt",
+        "classroom"
+      ],
+      "description": "Type of AR/VR project"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "paused",
+        "archived"
+      ],
+      "default": "draft"
+    },
+    "description": {
+      "type": "string"
+    },
+    "thumbnail_url": {
+      "type": "string"
+    },
+    "scan_count": {
+      "type": "number",
+      "default": 0
+    },
+    "published_url": {
+      "type": "string"
+    },
+    "qr_code_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "type"
+  ]
+}

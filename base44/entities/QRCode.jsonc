@@ -1,0 +1,46 @@
+{
+  "name": "QRCode",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "destination_url": {
+      "type": "string"
+    },
+    "campaign_name": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "custom_slug": {
+      "type": "string"
+    },
+    "color_style": {
+      "type": "string",
+      "enum": [
+        "default",
+        "turquoise",
+        "gold",
+        "navy",
+        "white"
+      ],
+      "default": "default"
+    },
+    "logo_url": {
+      "type": "string"
+    },
+    "qr_image_url": {
+      "type": "string"
+    },
+    "scan_count": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "name",
+    "destination_url"
+  ]
+}

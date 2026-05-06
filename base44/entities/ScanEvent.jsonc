@@ -1,0 +1,41 @@
+{
+  "name": "ScanEvent",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "qr_scan",
+        "image_scan",
+        "geo_unlock",
+        "button_click",
+        "video_view",
+        "lead_submit"
+      ]
+    },
+    "device_type": {
+      "type": "string",
+      "enum": [
+        "ios",
+        "android",
+        "desktop",
+        "other"
+      ]
+    },
+    "location": {
+      "type": "string"
+    },
+    "campaign": {
+      "type": "string"
+    },
+    "qr_code_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "event_type"
+  ]
+}
