@@ -1,0 +1,48 @@
+{
+  "name": "Analytics",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "qr_id": {
+      "type": "string"
+    },
+    "scene_id": {
+      "type": "string"
+    },
+    "geo_zone_id": {
+      "type": "string"
+    },
+    "scan_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "device_type": {
+      "type": "string",
+      "enum": [
+        "ios",
+        "android",
+        "desktop",
+        "other"
+      ]
+    },
+    "location": {
+      "type": "string"
+    },
+    "button_clicked": {
+      "type": "boolean",
+      "default": false
+    },
+    "video_viewed": {
+      "type": "boolean",
+      "default": false
+    },
+    "user_agent": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id"
+  ]
+}

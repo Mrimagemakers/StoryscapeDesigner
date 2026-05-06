@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Layers, Box, QrCode,
-  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles
+  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/projects', label: 'Projects', icon: FolderOpen },
+  { path: '/templates', label: 'Templates', icon: LayoutTemplate },
   { path: '/scene-builder', label: 'Scene Builder', icon: Layers },
   { path: '/assets', label: '3D Library', icon: Box },
   { path: '/qr-codes', label: 'QR Codes', icon: QrCode },

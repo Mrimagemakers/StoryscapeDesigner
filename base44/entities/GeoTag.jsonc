@@ -5,6 +5,9 @@
     "location_name": {
       "type": "string"
     },
+    "project_id": {
+      "type": "string"
+    },
     "latitude": {
       "type": "number"
     },
@@ -28,12 +31,6 @@
     "end_date": {
       "type": "string",
       "format": "date"
-    },
-    "project_id": {
-      "type": "string"
-    },
-    "ar_object_id": {
-      "type": "string"
     },
     "qr_required": {
       "type": "boolean",

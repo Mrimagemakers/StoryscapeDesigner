@@ -14,6 +14,8 @@ import Assets from './pages/Assets';
 import QRCodes from './pages/QRCodes';
 import GeoTags from './pages/GeoTags';
 import Analytics from './pages/Analytics';
+import Templates from './pages/Templates';
+import PublicPreview from './pages/PublicPreview';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -48,7 +50,9 @@ const AuthenticatedApp = () => {
         <Route path="/qr-codes" element={<QRCodes />} />
         <Route path="/geo-tags" element={<GeoTags />} />
         <Route path="/analytics" element={<Analytics />} />
+        <Route path="/templates" element={<Templates />} />
       </Route>
+      <Route path="/preview" element={<PublicPreview />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
