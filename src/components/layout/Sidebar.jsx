@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Layers, Box, QrCode,
-  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate, Glasses
+  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate, Glasses, BookOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -16,6 +16,7 @@ const navItems = [
   { path: '/geo-tags', label: 'Geospatial', icon: MapPin },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/vr-browser', label: 'VR Browser', icon: Glasses },
+  { path: '/book-designer', label: 'Book Designer', icon: BookOpen },
 ];
 
 export default function Sidebar() {

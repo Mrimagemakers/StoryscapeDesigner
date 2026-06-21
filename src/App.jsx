@@ -17,6 +17,7 @@ import Analytics from './pages/Analytics';
 import Templates from './pages/Templates';
 import PublicPreview from './pages/PublicPreview';
 import VRBrowser from './pages/VRBrowser';
+import BookDesigner from './pages/BookDesigner';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -53,6 +54,7 @@ const AuthenticatedApp = () => {
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/templates" element={<Templates />} />
         <Route path="/vr-browser" element={<VRBrowser />} />
+        <Route path="/book-designer" element={<BookDesigner />} />
       </Route>
       <Route path="/preview" element={<PublicPreview />} />
       <Route path="*" element={<PageNotFound />} />

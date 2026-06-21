@@ -26,5 +26,8 @@
       ],
       "default": "free"
     }
-  }
+  },
+  "required": [
+    "company"
+  ]
 }
