@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Download, ExternalLink, Newspaper, BookOpen, Copy, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
+import MagazineTemplateGallery, { MAGAZINE_TEMPLATES } from '@/components/book/MagazineTemplateGallery';
 
 const PUB_TYPES = [
   { id: 'newspaper', label: 'Newspaper', icon: '📰', desc: 'Front page, headlines, columns, editorial' },
@@ -86,6 +87,24 @@ export default function PublicationGenerator() {
   const [result, setResult] = useState('');
   const [coverImage, setCoverImage] = useState(null);
   const [generatingImage, setGeneratingImage] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+
+  const applyTemplate = (tpl) => {
+    setSelectedTemplate(tpl.id);
+    setForm(prev => ({
+      ...prev,
+      niche: tpl.niche,
+      layout: tpl.layout,
+      tone: tpl.tone,
+    }));
+    // Auto-switch to magazine type if not already
+    if (pubType !== 'magazine') {
+      setPubType('magazine');
+      setResult('');
+      setCoverImage(null);
+    }
+    toast.success(`"${tpl.name}" template applied`);
+  };
 
   const generate = async () => {
     if (!form.pubName || !form.topic) { toast.error('Enter publication name and topic'); return; }
@@ -104,8 +123,14 @@ Generate ${form.numArticles} full news articles with:
 Format in proper newspaper AP style. Tone: ${form.tone}. Target audience: ${form.targetAudience || 'general public'}.
 Use markdown with ## for headlines, **bold** for bylines, and proper paragraph spacing.`;
       } else if (pubType === 'magazine') {
+        const tpl = MAGAZINE_TEMPLATES.find(t => t.id === selectedTemplate);
+        const tplContext = tpl ? `
+DESIGN TEMPLATE: "${tpl.name}" — ${tpl.desc}
+TYPOGRAPHY: ${tpl.typography}
+VISUAL FEATURES: ${tpl.features.join(', ')}
+WRITING STYLE GUIDE: ${tpl.promptGuide}` : '';
         prompt = `Create a professional magazine issue for "${form.pubName}" in the ${form.niche} niche.
-Topic/Theme: ${form.topic}. Layout: ${form.layout}. ${form.tagline ? `Tagline: "${form.tagline}".` : ''}
+Topic/Theme: ${form.topic}. Layout: ${form.layout}. ${form.tagline ? `Tagline: "${form.tagline}".` : ''}${tplContext}
 Generate a full magazine issue with:
 - Table of Contents
 - Editor's Letter
@@ -162,9 +187,12 @@ Tone: ${form.tone}. DIY, independent publishing aesthetic.`;
     if (!form.pubName || !form.topic) { toast.error('Enter publication name and topic first'); return; }
     setGeneratingImage(true);
     try {
+      const tpl = MAGAZINE_TEMPLATES.find(t => t.id === selectedTemplate);
       const prompt = pubType === 'newspaper'
         ? `Professional newspaper front page design for "${form.pubName}" newspaper. ${form.layout} layout. Topic: ${form.topic}. Realistic newspaper typography, columns, masthead, professional journalism aesthetic. No real text visible, just the design layout.`
-        : `Professional magazine cover for "${form.pubName}" ${form.niche} magazine. ${form.layout} layout. Theme: ${form.topic}. Glossy magazine cover with strong visual imagery, professional editorial design. No readable text needed.`;
+        : tpl
+          ? `${tpl.imageStyle}. Magazine name: "${form.pubName}". Theme: ${form.topic}. Professional editorial magazine cover design. No readable text needed.`
+          : `Professional magazine cover for "${form.pubName}" ${form.niche} magazine. ${form.layout} layout. Theme: ${form.topic}. Glossy magazine cover with strong visual imagery, professional editorial design. No readable text needed.`;
       const { url } = await base44.integrations.Core.GenerateImage({ prompt });
       setCoverImage(url);
       toast.success('Cover image generated!');
@@ -197,6 +225,9 @@ Tone: ${form.tone}. DIY, independent publishing aesthetic.`;
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Form */}
         <div className="lg:col-span-1 space-y-4">
+          {pubType === 'magazine' && (
+            <MagazineTemplateGallery selectedTemplate={selectedTemplate} onSelect={applyTemplate} />
+          )}
           <div className="glass rounded-xl p-5 space-y-4">
             <h3 className="font-heading font-semibold text-sm text-foreground flex items-center gap-2">
               <span>{currentPub?.icon}</span> {currentPub?.label} Settings
