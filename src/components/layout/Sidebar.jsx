@@ -1,75 +1,65 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard, FolderOpen, Layers, Box, QrCode,
-  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate, Glasses, BookOpen, Fan, Wand2, Boxes
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NAV_GROUPS } from './navItems';
 
-const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/projects', label: 'Projects', icon: FolderOpen },
-  { path: '/templates', label: 'Templates', icon: LayoutTemplate },
-  { path: '/scene-builder', label: 'Scene Builder', icon: Layers },
-  { path: '/assets', label: '3D Library', icon: Box },
-  { path: '/qr-codes', label: 'QR Codes', icon: QrCode },
-  { path: '/geo-tags', label: 'Geospatial', icon: MapPin },
-  { path: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { path: '/vr-browser', label: 'VR Browser', icon: Glasses },
-  { path: '/book-designer', label: 'Book Designer', icon: BookOpen },
-  { path: '/hologram-studio', label: 'Hologram Studio', icon: Fan },
-  { path: '/xr-designer', label: 'WebXR Designer', icon: Boxes },
-  { path: '/design-sources', label: 'Design Sources', icon: Wand2 },
-];
-
-export default function Sidebar() {
+export default function Sidebar({ onClose }) {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
 
   return (
     <aside className={cn(
-      "fixed left-0 top-0 h-screen glass-strong z-50 flex flex-col transition-all duration-300",
-      collapsed ? "w-16" : "w-60"
+      'fixed left-0 top-0 h-screen glass-strong z-50 flex flex-col transition-[width] duration-300',
+      collapsed ? 'w-16' : 'w-60',
     )}>
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 h-16 border-b border-border/50">
-        <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
-          <Sparkles className="w-4 h-4 text-primary" />
-        </div>
+      <Link to="/" onClick={onClose} className="flex items-center gap-3 px-4 h-16 border-b border-border/50">
+        <span aria-hidden="true" className="w-8 h-8 rounded-full flex-shrink-0 bg-[conic-gradient(from_200deg,#8B7CFF,#5BE3F0,#FFB547,#FF7AD9,#8B7CFF)] p-[2px]">
+          <span className="block w-full h-full rounded-full bg-background" />
+        </span>
         {!collapsed && (
-          <div className="overflow-hidden">
-            <p className="font-heading font-bold text-sm text-foreground leading-tight">StoryScape</p>
-            <p className="text-[10px] text-primary font-medium">AR Studio</p>
-          </div>
+          <span className="leading-tight">
+            <span className="block font-heading text-sm text-foreground">StoryScape</span>
+            <span className="block text-[11px] text-muted-foreground">AR Studio</span>
+          </span>
         )}
-      </div>
+      </Link>
 
-      {/* Nav */}
-      <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-        {navItems.map((item) => {
-          const isActive = location.pathname === item.path;
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 group",
-                isActive
-                  ? "bg-primary/10 text-primary glow-border"
-                  : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-              )}
-            >
-              <item.icon className={cn("w-4.5 h-4.5 flex-shrink-0", isActive && "text-primary")} />
-              {!collapsed && <span className="font-medium">{item.label}</span>}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 py-4 px-2 overflow-y-auto" aria-label="Main">
+        {NAV_GROUPS.map((group, gi) => (
+          <div key={gi} className={cn(gi > 0 && 'mt-5')}>
+            {group.label && !collapsed && <p className="px-3 mb-1.5 text-[11px] text-muted-foreground/80">{group.label}</p>}
+            {group.label && collapsed && <div className="mx-3 mb-2 border-t border-border/50" />}
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path);
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={onClose}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors',
+                      active ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60',
+                    )}
+                  >
+                    {active && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />}
+                    <item.icon className={cn('w-[18px] h-[18px] flex-shrink-0', active && 'text-primary')} />
+                    {!collapsed && <span>{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* Collapse toggle */}
       <button
         onClick={() => setCollapsed(!collapsed)}
-        className="flex items-center justify-center h-10 border-t border-border/50 text-muted-foreground hover:text-foreground transition-colors"
+        aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'}
+        className="hidden lg:flex items-center justify-center h-10 border-t border-border/50 text-muted-foreground hover:text-foreground transition-colors"
       >
         {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
       </button>
