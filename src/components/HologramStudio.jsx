@@ -228,8 +228,8 @@ function Showroom({ clip, onClose }) {
   )
 }
 
-export default function HologramStudio({ onClose }) {
-  const [s, setS] = useState(DEFAULTS)
+export default function HologramStudio({ onClose, start }) {
+  const [s, setS] = useState(() => ({ ...DEFAULTS, ...(start || {}) }))
   const [look, setLook] = useState(LOOK)
   const [seq, setSeq] = useState({ on: false, scenes: [], active: 0 })
   const [solo, setSolo] = useState(false)
