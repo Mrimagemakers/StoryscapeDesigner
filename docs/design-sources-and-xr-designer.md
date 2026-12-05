@@ -17,7 +17,9 @@ The Canva sign-in is stored in the `IntegrationToken` entity, readable only by a
 
 Build 3D/VR **websites**, **games** and **interactive apps** from templates (showroom, gallery, collect-the-gems, target practice, quiz trail, product viewer, trade-show booth) or a blank space.
 
-- Add 3D Library models (including animated characters), images, videos, text, shapes, portals and links, buttons, info points, collectibles, targets, quiz answers and lights.
+- Add 3D Library models (including animated characters), picture frames, video screens, images, text, neon signs and banners; building pieces (walls, columns, arches, stages, pedestals, counters, bookshelves, benches, rugs, plants and trees); portals and links, buttons, info points, collectibles, targets, quiz answers; spotlights and glow lights.
+- Settings: gradient sky with horizon colour, floor styles (polished, wood, tiles, concrete, grass, sand) and real-time shadows.
+- Templates look finished before you add anything: models show a sample sculpture and frames show generated artwork until you choose your own. Swap them for your Meshy, Envato, Fab or exported Unity models from the 3D Library.
 - Click to select; **W** move, **E** turn, **R** resize, **Delete** removes.
 - Each object can open a web link, show information, move the visitor somewhere, or count toward the game (collect, hit, answer).
 - **Play** tests it with mouse and keyboard or touch (drag to look, WASD or tap the floor to move).
