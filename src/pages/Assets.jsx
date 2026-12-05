@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Box, Upload, Loader2, Trash2, FileType } from 'lucide-react';
+import { Plus, Box, Upload, Loader2, Trash2, FileType, Fan } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/shared/PageHeader';
 import EmptyState from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +19,14 @@ const categories = [
 ];
 const fileTypes = ['glb', 'gltf', 'usdz', 'obj', 'fbx', 'png', 'mp4', 'mp3'];
 
+// 3D models and PNG logos can be opened straight in Hologram Studio.
+function hologramLink(asset) {
+  if (!asset.file_url) return null;
+  if (['glb', 'gltf', 'obj', 'fbx'].includes(asset.file_type)) return `/hologram-studio?model=${encodeURIComponent('cloud:' + asset.id)}`;
+  if (asset.file_type === 'png') return `/hologram-studio?image=${encodeURIComponent(asset.file_url)}`;
+  return null;
+}
+
 const categoryColors = {
   characters: 'bg-chart-1/15 text-chart-1', products: 'bg-chart-2/15 text-chart-2',
   logos: 'bg-primary/15 text-primary', education: 'bg-chart-3/15 text-chart-3',
@@ -27,6 +36,7 @@ const categoryColors = {
 };
 
 export default function Assets() {
+  const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
   const [catFilter, setCatFilter] = useState('all');
   const [form, setForm] = useState({ name: '', file_type: 'glb', category: 'characters' });
@@ -112,6 +122,12 @@ export default function Assets() {
                 </div>
                 <div className="flex gap-2 mt-3">
                   <Button size="sm" variant="outline" className="flex-1 h-7 text-xs border-border/50">View</Button>
+                  {hologramLink(asset) && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs border-border/50" title="Open in Hologram Studio"
+                      onClick={() => navigate(hologramLink(asset))}>
+                      <Fan className="w-3 h-3 mr-1" />Hologram
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
                     onClick={() => deleteMutation.mutate(asset.id)}>
                     <Trash2 className="w-3 h-3" />

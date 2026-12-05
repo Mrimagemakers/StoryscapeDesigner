@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Layers, Box, QrCode,
-  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate, Glasses, BookOpen
+  MapPin, BarChart3, ChevronLeft, ChevronRight, Sparkles, LayoutTemplate, Glasses, BookOpen, Fan, Wand2, Boxes
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +17,9 @@ const navItems = [
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/vr-browser', label: 'VR Browser', icon: Glasses },
   { path: '/book-designer', label: 'Book Designer', icon: BookOpen },
+  { path: '/hologram-studio', label: 'Hologram Studio', icon: Fan },
+  { path: '/xr-designer', label: 'WebXR Designer', icon: Boxes },
+  { path: '/design-sources', label: 'Design Sources', icon: Wand2 },
 ];
 
 export default function Sidebar() {

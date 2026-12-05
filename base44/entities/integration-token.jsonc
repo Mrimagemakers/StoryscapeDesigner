@@ -1,0 +1,33 @@
+{
+  // Sign-in tokens for connected design services (Canva). Only admins can see
+  // them; the backend functions read and write them.
+  "name": "IntegrationToken",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": ["canva"],
+      "description": "Which service this token is for"
+    },
+    "access_token": {
+      "type": "string"
+    },
+    "refresh_token": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "number",
+      "description": "When the access token expires (milliseconds since 1970)"
+    },
+    "scope": {
+      "type": "string"
+    }
+  },
+  "required": ["provider"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
