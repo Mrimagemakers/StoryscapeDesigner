@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,77 +6,80 @@
 
 @layer base {
   :root {
-    --font-heading: 'Space Grotesk', sans-serif;
-    --font-body: 'Inter', sans-serif;
+    --font-heading: 'Unbounded', 'Manrope', sans-serif;
+    --font-body: 'Manrope', system-ui, sans-serif;
 
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 222 44% 9%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 44% 9%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 174 100% 50%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 222 30% 14%;
-    --muted-foreground: 215 20% 55%;
-    --accent: 45 100% 55%;
-    --accent-foreground: 222 47% 6%;
-    --destructive: 0 84% 60%;
+    /* Projected light: deep orbit indigo, violet for actions, PenGame gold for highlights */
+    --background: 248 48% 8%;
+    --foreground: 248 100% 96%;
+    --card: 249 42% 13%;
+    --card-foreground: 248 100% 96%;
+    --popover: 249 42% 13%;
+    --popover-foreground: 248 100% 96%;
+    --primary: 247 100% 74%;
+    --primary-foreground: 248 48% 8%;
+    --secondary: 248 36% 18%;
+    --secondary-foreground: 248 100% 96%;
+    --muted: 248 36% 16%;
+    --muted-foreground: 248 29% 67%;
+    --accent: 36 100% 64%;
+    --accent-foreground: 248 48% 8%;
+    --destructive: 0 84% 64%;
     --destructive-foreground: 0 0% 98%;
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
-    --ring: 174 100% 50%;
-    --chart-1: 174 100% 50%;
-    --chart-2: 45 100% 55%;
-    --chart-3: 265 80% 60%;
-    --chart-4: 340 75% 55%;
-    --chart-5: 200 80% 55%;
-    --radius: 0.75rem;
-    --sidebar-background: 222 44% 7%;
-    --sidebar-foreground: 210 40% 96%;
-    --sidebar-primary: 174 100% 50%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 222 30% 14%;
-    --sidebar-accent-foreground: 210 40% 96%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 174 100% 50%;
+    --border: 247 37% 23%;
+    --input: 247 37% 23%;
+    --ring: 247 100% 74%;
+    --chart-1: 247 100% 74%;
+    --chart-2: 36 100% 64%;
+    --chart-3: 186 85% 62%;
+    --chart-4: 322 80% 68%;
+    --chart-5: 205 90% 66%;
+    --radius: 0.875rem;
+    --sidebar-background: 248 48% 7%;
+    --sidebar-foreground: 248 100% 96%;
+    --sidebar-primary: 247 100% 74%;
+    --sidebar-primary-foreground: 248 48% 8%;
+    --sidebar-accent: 248 36% 16%;
+    --sidebar-accent-foreground: 248 100% 96%;
+    --sidebar-border: 247 37% 23%;
+    --sidebar-ring: 247 100% 74%;
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 222 44% 9%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 44% 9%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 174 100% 50%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 222 30% 14%;
-    --muted-foreground: 215 20% 55%;
-    --accent: 45 100% 55%;
-    --accent-foreground: 222 47% 6%;
-    --destructive: 0 84% 60%;
+    /* Projected light: deep orbit indigo, violet for actions, PenGame gold for highlights */
+    --background: 248 48% 8%;
+    --foreground: 248 100% 96%;
+    --card: 249 42% 13%;
+    --card-foreground: 248 100% 96%;
+    --popover: 249 42% 13%;
+    --popover-foreground: 248 100% 96%;
+    --primary: 247 100% 74%;
+    --primary-foreground: 248 48% 8%;
+    --secondary: 248 36% 18%;
+    --secondary-foreground: 248 100% 96%;
+    --muted: 248 36% 16%;
+    --muted-foreground: 248 29% 67%;
+    --accent: 36 100% 64%;
+    --accent-foreground: 248 48% 8%;
+    --destructive: 0 84% 64%;
     --destructive-foreground: 0 0% 98%;
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
-    --ring: 174 100% 50%;
-    --chart-1: 174 100% 50%;
-    --chart-2: 45 100% 55%;
-    --chart-3: 265 80% 60%;
-    --chart-4: 340 75% 55%;
-    --chart-5: 200 80% 55%;
-    --sidebar-background: 222 44% 7%;
-    --sidebar-foreground: 210 40% 96%;
-    --sidebar-primary: 174 100% 50%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 222 30% 14%;
-    --sidebar-accent-foreground: 210 40% 96%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 174 100% 50%;
+    --border: 247 37% 23%;
+    --input: 247 37% 23%;
+    --ring: 247 100% 74%;
+    --chart-1: 247 100% 74%;
+    --chart-2: 36 100% 64%;
+    --chart-3: 186 85% 62%;
+    --chart-4: 322 80% 68%;
+    --chart-5: 205 90% 66%;
+    --radius: 0.875rem;
+    --sidebar-background: 248 48% 7%;
+    --sidebar-foreground: 248 100% 96%;
+    --sidebar-primary: 247 100% 74%;
+    --sidebar-primary-foreground: 248 48% 8%;
+    --sidebar-accent: 248 36% 16%;
+    --sidebar-accent-foreground: 248 100% 96%;
+    --sidebar-border: 247 37% 23%;
+    --sidebar-ring: 247 100% 74%;
   }
 }
 
@@ -89,32 +92,41 @@
   }
 }
 
-/* Custom glow effects */
+/* Surfaces */
 .glow-primary {
-  box-shadow: 0 0 20px hsla(174, 100%, 50%, 0.15), 0 0 40px hsla(174, 100%, 50%, 0.05);
+  box-shadow: 0 0 0 1px hsla(247, 100%, 74%, 0.35), 0 12px 40px -12px hsla(247, 100%, 74%, 0.45);
 }
 .glow-accent {
-  box-shadow: 0 0 20px hsla(45, 100%, 55%, 0.15), 0 0 40px hsla(45, 100%, 55%, 0.05);
+  box-shadow: 0 0 0 1px hsla(36, 100%, 64%, 0.35), 0 12px 40px -12px hsla(36, 100%, 64%, 0.4);
 }
 .glow-border {
-  border: 1px solid hsla(174, 100%, 50%, 0.2);
+  border: 1px solid hsla(247, 100%, 74%, 0.35);
 }
 .glass {
-  background: hsla(222, 44%, 9%, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid hsla(174, 100%, 50%, 0.1);
+  background: hsla(249, 42%, 13%, 0.72);
+  backdrop-filter: blur(18px);
+  border: 1px solid hsla(247, 37%, 30%, 0.55);
 }
 .glass-strong {
-  background: hsla(222, 44%, 9%, 0.85);
-  backdrop-filter: blur(30px);
-  border: 1px solid hsla(174, 100%, 50%, 0.15);
+  background: hsla(248, 48%, 9%, 0.88);
+  backdrop-filter: blur(24px);
+  border: 1px solid hsla(247, 37%, 26%, 0.7);
+}
+
+/* Headlines: wide futuristic face with tight tracking */
+.font-heading { letter-spacing: -0.02em; }
+
+:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: hsl(222, 44%, 7%); }
-::-webkit-scrollbar-thumb { background: hsl(222, 30%, 20%); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: hsl(174, 100%, 50%); }
+::-webkit-scrollbar-track { background: hsl(248, 48%, 7%); }
+::-webkit-scrollbar-thumb { background: hsl(247, 37%, 26%); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(247, 100%, 74%); }
 /* Hologram Studio: controls on the left scroll on their own, preview stays in view. */
 .holo-layout {
   display: grid;

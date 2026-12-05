@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -565,13 +565,23 @@ export default function XRDesigner() {
     try { return JSON.parse(window.localStorage.getItem(DRAFT_KEY)); } catch { return null; }
   });
 
+  const [params, setParams] = useSearchParams();
   const refresh = useCallback(() => {
     base44.entities.XRExperience.list('-updated_date')
-      .then((rows) => setList(rows || []))
+      .then((rows) => {
+        setList(rows || []);
+        // Opened from the home screen's Continue list: go straight into that design.
+        const want = params.get('open');
+        const hit = want && (rows || []).find((r) => r.id === want);
+        if (hit) {
+          setOpen(hit);
+          setParams({}, { replace: true });
+        }
+      })
       .catch(() => setList([]))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(refresh, [refresh]);
+  useEffect(refresh, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (open) return <Editor key={open.id || open.template + open.key} record={open} onBack={() => { setOpen(null); refresh(); }} onSaved={refresh} />;
 
