@@ -6,7 +6,7 @@ import * as local from './library.js'
 // show up here, and models added from the studio go into the 3D Library too.
 // If the 3D Library can't be reached, models are kept on this device instead.
 
-const MODEL_TYPES = ['glb', 'gltf', 'obj']
+const MODEL_TYPES = ['glb', 'gltf', 'obj', 'fbx']
 const CLOUD = 'cloud:'
 
 function extOf(name) {

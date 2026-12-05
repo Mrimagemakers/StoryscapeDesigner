@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Image, CreditCard, MapPin, Box, QrCode, Fan } from 'lucide-react';
+import { BookOpen, Image, CreditCard, MapPin, Box, QrCode, Fan, Boxes, Wand2 } from 'lucide-react';
 
 const actions = [
   { label: 'Create AR Book', icon: BookOpen, type: 'ar_book', color: 'bg-primary/10 text-primary border-primary/20' },
@@ -10,6 +10,8 @@ const actions = [
   { label: 'Upload 3D Object', icon: Box, path: '/assets', color: 'bg-chart-5/10 text-chart-5 border-chart-5/20' },
   { label: 'Generate QR Code', icon: QrCode, path: '/qr-codes', color: 'bg-primary/10 text-primary border-primary/20' },
   { label: 'Hologram Fan Ad', icon: Fan, path: '/hologram-studio', color: 'bg-accent/10 text-accent border-accent/20' },
+  { label: 'WebXR Site or Game', icon: Boxes, path: '/xr-designer', color: 'bg-chart-3/10 text-chart-3 border-chart-3/20' },
+  { label: 'Generate 3D (Meshy)', icon: Wand2, path: '/design-sources', color: 'bg-chart-4/10 text-chart-4 border-chart-4/20' },
 ];
 
 export default function QuickActions() {
@@ -24,7 +26,7 @@ export default function QuickActions() {
   };
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-3">
       {actions.map((action) => (
         <button
           key={action.label}

@@ -1,0 +1,42 @@
+{
+  // A 3D/VR website, game or interactive app made in the WebXR Designer.
+  "name": "XRExperience",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["site", "game", "app"],
+      "default": "site"
+    },
+    "template": {
+      "type": "string",
+      "description": "Template it started from"
+    },
+    "scene": {
+      "type": "object",
+      "description": "Everything in the experience: environment, objects, rules"
+    },
+    "thumbnail_url": {
+      "type": "string"
+    },
+    "published_url": {
+      "type": "string",
+      "description": "Public web address of the published page"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "published"],
+      "default": "draft"
+    }
+  },
+  "required": ["name", "kind"],
+  "rls": {
+    "create": true,
+    "read": { "created_by": "{{user.email}}" },
+    "update": { "created_by": "{{user.email}}" },
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}
