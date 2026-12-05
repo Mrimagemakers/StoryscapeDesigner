@@ -14,7 +14,8 @@ import {
   Upload, Crosshair, ExternalLink, Sparkles,
 } from 'lucide-react';
 import { TEMPLATES, ADDABLE, makeObject, newId } from '@/xrdesigner/templates';
-import { ENV_PRESETS, runExperience } from '@/xrdesigner/runtime';
+import { ENV_PRESETS, FLOOR_STYLES, runExperience, createWorld } from '@/xrdesigner/runtime';
+import * as THREE from 'three';
 import { createEditorView } from '@/xrdesigner/editorView';
 import { buildExperienceHtml } from '@/xrdesigner/exportHtml';
 
@@ -28,7 +29,8 @@ const KIND = {
   app: { label: 'Interactive app', icon: AppWindow },
 };
 const DRAFT_KEY = 'storyscape-xr-designer-draft-v1';
-const MEDIA_TYPES = { model: ['glb', 'gltf', 'fbx', 'obj'], image: ['png'], video: ['mp4'] };
+const MEDIA_TYPES = { model: ['glb', 'gltf', 'fbx', 'obj'], image: ['png'], video: ['mp4'], frame: ['png'], screen: ['mp4', 'png'] };
+const MEDIA_LABEL = { model: '3D model', image: 'Image', video: 'Video', frame: 'Picture in the frame', screen: 'Video or picture on the screen' };
 const ACTIONS = [
   ['none', 'Nothing'],
   ['link', 'Open a web link'],
@@ -145,7 +147,7 @@ function MediaPicker({ open, onClose, kind, onPick }) {
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle>Choose {kind === 'model' ? 'a 3D model' : kind === 'video' ? 'a video' : 'an image'}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Choose {kind === 'model' ? 'a 3D model' : kind === 'video' ? 'a video' : kind === 'screen' ? 'a video or picture' : 'a picture'}</DialogTitle></DialogHeader>
         <div className="flex flex-wrap gap-2 items-center">
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-border/60 text-sm cursor-pointer hover:bg-secondary/40">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}Upload {types.map((t) => `.${t}`).join(' ')}
@@ -183,8 +185,9 @@ function MediaPicker({ open, onClose, kind, onPick }) {
 // ─── Properties of the selected object ───────────────────────────────────────
 function ObjectPanel({ o, objects, onChange, onPickMedia, onDelete, onDuplicate, onFocus }) {
   const set = (patch) => onChange({ ...o, ...patch });
-  const hasColor = !['image', 'video', 'model', 'spawn'].includes(o.type);
-  const hasLabel = ['text', 'portal', 'button', 'answer', 'info'].includes(o.type);
+  const hasColor = !['image', 'video', 'spawn', 'screen'].includes(o.type);
+  const hasLabel = ['text', 'portal', 'button', 'answer', 'info', 'neon', 'banner', 'frame'].includes(o.type);
+  const hasGlow = ['arch', 'platform', 'counter'].includes(o.type);
   const action = o.action || DEFAULT_ACTION[o.type] || 'none';
   return (
     <div className="space-y-3">
@@ -198,22 +201,33 @@ function ObjectPanel({ o, objects, onChange, onPickMedia, onDelete, onDuplicate,
       <Field label="Name"><Input value={o.name || ''} onChange={(e) => set({ name: e.target.value })} className="h-8 bg-secondary/50 border-border/50" /></Field>
 
       {MEDIA_TYPES[o.type] && (
-        <Field label={o.type === 'model' ? '3D model' : o.type === 'video' ? 'Video' : 'Image'}>
+        <Field label={MEDIA_LABEL[o.type]}>
           <Button variant="outline" size="sm" className="w-full justify-start truncate" onClick={() => onPickMedia(o.type)}>
             <Upload className="w-4 h-4 mr-2" />{o.url ? (o.mediaName || 'Change') : 'Choose from the 3D Library'}
           </Button>
+          {!o.url && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              {o.type === 'model' ? 'A sample sculpture shows until you choose your model.' : 'Sample artwork shows until you choose your own.'}
+            </p>
+          )}
+          {o.url && (
+            <button className="text-[11px] text-muted-foreground underline mt-1" onClick={() => onChange({ ...o, url: undefined, fileType: undefined, mediaName: undefined })}>
+              Remove and show the sample again
+            </button>
+          )}
         </Field>
       )}
       {hasLabel && (
-        <Field label={o.type === 'text' ? 'Text' : 'Label'}>
+        <Field label={o.type === 'text' ? 'Text' : o.type === 'frame' ? 'Caption under the frame' : o.type === 'neon' ? 'Glowing words (empty for a ring)' : 'Label'}>
           <Textarea rows={o.type === 'text' ? 3 : 1} value={o.text || ''} onChange={(e) => set({ text: e.target.value })} className="bg-secondary/50 border-border/50 text-sm" />
         </Field>
       )}
       {o.type === 'text' && (
         <div className="flex items-center justify-between"><Label className="text-sm">Dark panel behind text</Label><Switch checked={!!o.panel} onCheckedChange={(v) => set({ panel: v })} /></div>
       )}
-      {hasColor && <ColorField label="Colour" value={o.color} onChange={(v) => set({ color: v })} />}
-      {o.type === 'light' && (
+      {hasColor && <ColorField label={o.type === 'frame' ? 'Frame colour' : o.type === 'model' ? 'Sample colour' : 'Colour'} value={o.color} onChange={(v) => set({ color: v })} />}
+      {hasGlow && <ColorField label="Glow strip" value={o.glow || '#5be3f0'} onChange={(v) => set({ glow: v })} />}
+      {(o.type === 'light' || o.type === 'spotlight') && (
         <Field label={`Brightness ${o.intensity ?? 1}`}>
           <input type="range" min="0.2" max="4" step="0.1" value={o.intensity ?? 1} onChange={(e) => set({ intensity: Number(e.target.value) })} className="w-full" />
         </Field>
@@ -223,7 +237,7 @@ function ObjectPanel({ o, objects, onChange, onPickMedia, onDelete, onDuplicate,
       <NumberRow label="Rotation (degrees)" value={o.rotation} step={5} onChange={(v) => set({ rotation: v })} />
       <NumberRow label="Size" value={o.scale} onChange={(v) => set({ scale: v.map((x) => Math.max(0.01, x)) })} />
 
-      {o.type !== 'spawn' && o.type !== 'light' && (
+      {!['spawn', 'light', 'spotlight'].includes(o.type) && (
         <>
           <div className="flex items-center justify-between"><Label className="text-sm">Spin slowly</Label><Switch checked={!!o.spin} onCheckedChange={(v) => set({ spin: v })} /></div>
           <div className="flex items-center justify-between"><Label className="text-sm">Float up and down</Label><Switch checked={!!o.bob} onCheckedChange={(v) => set({ bob: v })} /></div>
@@ -273,16 +287,23 @@ function ScenePanel({ data, onChange }) {
       <Field label="Title"><Input value={data.title || ''} onChange={(e) => set({ title: e.target.value })} className="h-8 bg-secondary/50 border-border/50" /></Field>
       <Field label="Welcome text"><Textarea rows={2} value={data.intro || ''} onChange={(e) => set({ intro: e.target.value })} className="bg-secondary/50 border-border/50 text-sm" /></Field>
       <Field label="Setting">
-        <Select value={env.preset || 'studio'} onValueChange={(v) => setEnv({ preset: v, sky: undefined, floor: undefined })}>
+        <Select value={env.preset || 'studio'} onValueChange={(v) => setEnv({ preset: v, sky: undefined, horizon: undefined, floor: undefined, floorStyle: undefined })}>
           <SelectTrigger className="h-8 bg-secondary/50 border-border/50"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.keys(ENV_PRESETS).map((k) => <SelectItem key={k} value={k} className="capitalize">{k}</SelectItem>)}</SelectContent>
         </Select>
       </Field>
       <ColorField label="Sky" value={env.sky || preset.sky} onChange={(v) => setEnv({ sky: v })} />
+      <ColorField label="Horizon" value={env.horizon || preset.horizon || preset.sky} onChange={(v) => setEnv({ horizon: v })} />
       <ColorField label="Floor" value={env.floor || preset.floor} onChange={(v) => setEnv({ floor: v })} />
+      <Field label="Floor style">
+        <Select value={env.floorStyle || preset.floorStyle || 'plain'} onValueChange={(v) => setEnv({ floorStyle: v })}>
+          <SelectTrigger className="h-8 bg-secondary/50 border-border/50"><SelectValue /></SelectTrigger>
+          <SelectContent>{FLOOR_STYLES.map((k) => <SelectItem key={k} value={k} className="capitalize">{k}</SelectItem>)}</SelectContent>
+        </Select>
+      </Field>
       <Field label={`World size: ${env.size || 30} m`}><input type="range" min="10" max="80" step="5" value={env.size || 30} onChange={(e) => setEnv({ size: Number(e.target.value) })} className="w-full" /></Field>
       <div className="flex items-center justify-between"><Label className="text-sm">Fog</Label><Switch checked={!!env.fog} onCheckedChange={(v) => setEnv({ fog: v })} /></div>
-      <div className="flex items-center justify-between"><Label className="text-sm">Floor grid</Label><Switch checked={env.grid !== false} onCheckedChange={(v) => setEnv({ grid: v })} /></div>
+      <div className="flex items-center justify-between"><Label className="text-sm">Floor grid</Label><Switch checked={env.grid === true || (env.grid !== false && (env.floorStyle || preset.floorStyle || 'plain') === 'plain')} onCheckedChange={(v) => setEnv({ grid: v })} /></div>
       <Field label={`Walking speed: ${data.player?.speed || 3}`}><input type="range" min="1" max="8" step="0.5" value={data.player?.speed || 3} onChange={(e) => set({ player: { ...data.player, speed: Number(e.target.value) } })} className="w-full" /></Field>
 
       <div className="pt-2 border-t border-border/40 space-y-3">
@@ -554,6 +575,48 @@ function Editor({ record, onBack, onSaved }) {
   );
 }
 
+// ─── Template previews: each template rendered once, from the visitor's start point ──
+function useTemplatePreviews(templates) {
+  const [shots, setShots] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    } catch {
+      return undefined;
+    }
+    renderer.setSize(480, 270, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const camera = new THREE.PerspectiveCamera(62, 480 / 270, 0.05, 300);
+    (async () => {
+      for (const t of templates) {
+        if (cancelled) break;
+        const data = t.make();
+        const world = createWorld(data);
+        const spawn = data.objects.find((o) => o.type === 'spawn');
+        const p = spawn?.position || [0, 0, 6];
+        camera.position.set(p[0], 2.4, p[2] + 1.5);
+        camera.rotation.set(-0.16, THREE.MathUtils.degToRad(spawn?.rotation?.[1] || 0), 0, 'YXZ');
+        world.update(0.016, 0.5);
+        renderer.render(world.scene, camera);
+        const url = renderer.domElement.toDataURL('image/jpeg', 0.82);
+        world.dispose();
+        if (!cancelled) setShots((s) => ({ ...s, [t.id]: url }));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      renderer.dispose();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [templates]);
+  return shots;
+}
+
 // ─── Home: saved experiences and templates ───────────────────────────────────
 export default function XRDesigner() {
   const navigate = useNavigate();
@@ -582,6 +645,9 @@ export default function XRDesigner() {
       .finally(() => setLoading(false));
   }, []);
   useEffect(refresh, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rendered previews of the templates (made once, while the home screen is open).
+  const shots = useTemplatePreviews(TEMPLATES);
 
   if (open) return <Editor key={open.id || open.template + open.key} record={open} onBack={() => { setOpen(null); refresh(); }} onSaved={refresh} />;
 
@@ -615,10 +681,15 @@ export default function XRDesigner() {
         {shown.map((t) => {
           const Icon = KIND[t.kind].icon;
           return (
-            <button key={t.id} onClick={() => start(t)} className="glass rounded-xl p-4 text-left hover:ring-2 ring-primary transition-all">
-              <div className="flex items-center gap-2 mb-2"><Icon className="w-4 h-4 text-primary" /><span className="text-[11px] uppercase tracking-wide text-muted-foreground">{KIND[t.kind].label}</span></div>
-              <p className="font-heading font-semibold">{t.name}</p>
-              <p className="text-xs text-muted-foreground mt-1">{t.description}</p>
+            <button key={t.id} onClick={() => start(t)} className="glass rounded-xl overflow-hidden text-left hover:ring-2 ring-primary focus-visible:ring-2 transition-shadow">
+              <div className="aspect-video bg-secondary/50">
+                {shots[t.id] && <img src={shots[t.id]} alt="" className="w-full h-full object-cover" />}
+              </div>
+              <div className="p-4">
+                <div className="flex items-center gap-2 mb-1.5"><Icon className="w-4 h-4 text-primary" /><span className="text-xs text-muted-foreground">{KIND[t.kind].label}</span></div>
+                <p className="font-heading font-semibold">{t.name}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t.description}</p>
+              </div>
             </button>
           );
         })}

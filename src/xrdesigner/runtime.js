@@ -14,12 +14,15 @@ import { ARButton } from 'three/examples/jsm/webxr/ARButton.js';
 export const RUNTIME_VERSION = 1;
 
 export const ENV_PRESETS = {
-  studio: { sky: '#12151b', floor: '#1d2128', light: 'studio', stars: false },
-  day: { sky: '#8cc4ff', floor: '#4f7d3a', light: 'day', stars: false },
-  sunset: { sky: '#f2a36b', floor: '#c9a27a', light: 'sunset', stars: false },
-  night: { sky: '#070a1a', floor: '#121528', light: 'night', stars: true },
-  space: { sky: '#000000', floor: '#0b0b12', light: 'night', stars: true },
+  studio: { sky: '#161a24', horizon: '#3b4258', floor: '#2a2f3a', floorStyle: 'polished', light: 'studio', stars: false },
+  gallery: { sky: '#d9d4cc', horizon: '#f7f4ef', floor: '#b78b5c', floorStyle: 'wood', light: 'day', stars: false },
+  day: { sky: '#5ea8ff', horizon: '#e6f3ff', floor: '#5d8f45', floorStyle: 'grass', light: 'day', stars: false },
+  sunset: { sky: '#40306b', horizon: '#ffad66', floor: '#c9a27a', floorStyle: 'sand', light: 'sunset', stars: false },
+  night: { sky: '#04061a', horizon: '#1f2552', floor: '#1a1d33', floorStyle: 'polished', light: 'night', stars: true },
+  neon: { sky: '#090316', horizon: '#3d0f5e', floor: '#2a1d44', floorStyle: 'polished', light: 'studio', stars: false },
+  space: { sky: '#000000', horizon: '#0b0b26', floor: '#0b0b12', floorStyle: 'concrete', light: 'night', stars: true },
 };
+export const FLOOR_STYLES = ['polished', 'wood', 'tiles', 'concrete', 'grass', 'sand', 'plain'];
 
 // What each object type does when visitors click it, unless the object says otherwise.
 const DEFAULT_ACTION = { collectible: 'collect', target: 'hit', answer: 'answer', info: 'info', portal: 'link', button: 'link' };
@@ -111,11 +114,15 @@ function loadModel(url, fileType) {
 }
 
 // Puts a model in `holder`, scaled so it stands 1 unit tall on the ground.
-function placeModel(holder, url, fileType, mixers) {
+function placeModel(holder, url, fileType, mixers, color, seed) {
+  if (!url) {
+    // No model chosen yet: show a polished sample so the scene still looks finished.
+    holder.add(sampleSculpture(color, seed));
+    return;
+  }
   const placeholder = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, 0.6), new THREE.MeshBasicMaterial({ color: 0x5eead4, wireframe: true }));
   placeholder.position.y = 0.5;
   holder.add(placeholder);
-  if (!url) return;
   loadModel(url, fileType)
     .then(({ scene, animations }) => {
       const box = new THREE.Box3().setFromObject(scene);
@@ -140,19 +147,37 @@ function placeModel(holder, url, fileType, mixers) {
     });
 }
 
-function mediaPlane(url, kind, holder, videos) {
+// box: [width, height] to fit the picture inside, centred (frames and screens);
+// without it the picture stands on the ground.
+function mediaPlane(url, kind, holder, videos, seed = 1, box = null) {
   const mat = new THREE.MeshBasicMaterial({ color: 0x333333, side: THREE.DoubleSide, toneMapped: false });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), mat);
   mesh.position.y = 0.45;
   holder.add(mesh);
-  if (!url) return;
   const fit = (w, h) => {
     const aspect = w / h || 16 / 9;
-    const H = aspect >= 1 ? 1 : 1.2;
     mesh.geometry.dispose();
+    if (box) {
+      const W = Math.min(box[0], box[1] * aspect);
+      mesh.geometry = new THREE.PlaneGeometry(W, W / aspect);
+      mesh.position.y = 0;
+      return;
+    }
+    const H = aspect >= 1 ? 1 : 1.2;
     mesh.geometry = new THREE.PlaneGeometry(H * aspect, H);
     mesh.position.y = H / 2;
   };
+  if (box) mesh.position.y = 0;
+  if (!url) {
+    // Nothing chosen yet: generated artwork (or a video card) instead of a grey box.
+    const art = kind === 'video' ? textCanvas('Your video here', { color: '#ffffff', bg: '#1b1730', width: 960 }).canvas : abstractArt(seed);
+    const tex = new THREE.CanvasTexture(art);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    mat.map = tex;
+    mat.color.set(0xffffff);
+    fit(art.width, art.height);
+    return;
+  }
   if (kind === 'video') {
     const v = document.createElement('video');
     v.src = url;
@@ -180,6 +205,138 @@ function mediaPlane(url, kind, holder, videos) {
       fit(tex.image.width, tex.image.height);
     });
   }
+}
+
+// ─── Procedural art and surfaces (so templates look finished before you add your own) ─
+function abstractArt(seed, w = 512, h = 640) {
+  const rnd = seeded(seed);
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext('2d');
+  const hues = [rnd() * 360, rnd() * 360, rnd() * 360];
+  const grad = g.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, `hsl(${hues[0]},55%,28%)`);
+  grad.addColorStop(1, `hsl(${hues[1]},60%,14%)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 7; i++) {
+    g.globalAlpha = 0.35 + rnd() * 0.5;
+    g.fillStyle = `hsl(${hues[i % 3] + rnd() * 40},${60 + rnd() * 30}%,${45 + rnd() * 25}%)`;
+    g.beginPath();
+    if (rnd() < 0.5) g.arc(rnd() * w, rnd() * h, 30 + rnd() * 160, 0, Math.PI * 2);
+    else g.rect(rnd() * w * 0.8, rnd() * h * 0.8, 40 + rnd() * 220, 20 + rnd() * 260);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  return cv;
+}
+
+function floorTexture(style) {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const rnd = seeded(hashString(style));
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, S, S);
+  const speck = (n, a, size) => {
+    for (let i = 0; i < n; i++) {
+      const v = 200 + rnd() * 55;
+      g.fillStyle = `rgba(${v},${v},${v},${a})`;
+      g.fillRect(rnd() * S, rnd() * S, size, size);
+    }
+  };
+  if (style === 'wood') {
+    for (let i = 0; i < 8; i++) {
+      const v = 205 + rnd() * 50;
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(0, i * 32, S, 31);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(0, i * 32 + 31, S, 1);
+      g.fillRect(rnd() * S, i * 32, 1, 31);
+      for (let k = 0; k < 6; k++) {
+        g.fillStyle = 'rgba(0,0,0,0.05)';
+        g.fillRect(0, i * 32 + rnd() * 30, S, 1);
+      }
+    }
+  } else if (style === 'tiles' || style === 'polished') {
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        const v = style === 'tiles' ? ((x + y) % 2 ? 235 : 255) : 240 + rnd() * 15;
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(x * 64, y * 64, 64, 64);
+      }
+    }
+    g.fillStyle = style === 'polished' ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.3)';
+    for (let i = 0; i <= 4; i++) {
+      g.fillRect(i * 64, 0, 1, S);
+      g.fillRect(0, i * 64, S, 1);
+    }
+  } else if (style === 'grass') {
+    for (let i = 0; i < 2500; i++) {
+      const v = 150 + rnd() * 105;
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(rnd() * S, rnd() * S, 1, 3 + rnd() * 4);
+    }
+  } else if (style === 'sand' || style === 'concrete') {
+    speck(5000, 0.6, style === 'sand' ? 1 : 2);
+    if (style === 'concrete') {
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      g.fillRect(0, 127, S, 1);
+      g.fillRect(127, 0, 1, S);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function neonText(text, color) {
+  const font = 'bold 120px system-ui, sans-serif';
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.font = font;
+  const w = Math.min(2048, Math.ceil(probe.measureText(text).width + 120));
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = 220;
+  const g = cv.getContext('2d');
+  g.font = font;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = color;
+  for (const blur of [40, 20, 8]) {
+    g.shadowBlur = blur;
+    g.fillStyle = color;
+    g.fillText(text, w / 2, 110);
+  }
+  g.shadowBlur = 0;
+  g.fillStyle = '#ffffff';
+  g.globalAlpha = 0.85;
+  g.fillText(text, w / 2, 110);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const h = 0.5;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry((h * w) / 220, h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+  );
+}
+
+// A shiny sample sculpture shown where a 3D model has not been chosen yet.
+function sampleSculpture(color, seed) {
+  const kinds = [
+    () => new THREE.TorusKnotGeometry(0.32, 0.11, 160, 20),
+    () => new THREE.IcosahedronGeometry(0.42, 0),
+    () => new THREE.TorusGeometry(0.34, 0.12, 24, 64),
+  ];
+  const geo = kinds[seed % kinds.length]();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: 0.18, emissive: color, emissiveIntensity: 0.12, flatShading: seed % 3 === 1 }));
+  m.position.y = 0.5;
+  m.userData.sample = true;
+  return m;
 }
 
 // ─── Building one object ──────────────────────────────────────────────────────
@@ -212,11 +369,11 @@ function buildObject(o, ctx) {
       add(new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.15), std({ roughness: 0.8 }))).position.y = 1.5;
       break;
     case 'model':
-      placeModel(holder, o.url, o.fileType, ctx.mixers);
+      placeModel(holder, o.url, o.fileType, ctx.mixers, color, hashString(String(o.id)) % 3);
       break;
     case 'image':
     case 'video':
-      mediaPlane(o.url, o.type, holder, ctx.videos);
+      mediaPlane(o.url, o.type, holder, ctx.videos, hashString(String(o.id)));
       break;
     case 'text': {
       const m = add(textPlane(o.text || 'Text', { color: o.color || '#ffffff', bg: o.panel ? 'rgba(10,12,20,0.78)' : null }, 0.4));
@@ -283,9 +440,174 @@ function buildObject(o, ctx) {
       }
       break;
     }
+    case 'column': {
+      const c = std({ roughness: 0.35 });
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.15, 0.7), c)).position.y = 0.075;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 2.9, 32), c)).position.y = 1.6;
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.15, 0.6), c)).position.y = 3.1;
+      break;
+    }
+    case 'arch': {
+      const c = std({ roughness: 0.4 });
+      [-1.2, 1.2].forEach((x) => (add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.35), c)).position.set(x, 1.3, 0)));
+      const top = add(new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.17, 16, 48, Math.PI), c));
+      top.position.y = 2.6;
+      const glow = add(new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.025, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: o.glow || '#8b7cff', toneMapped: false })));
+      glow.position.y = 2.6;
+      break;
+    }
+    case 'plant': {
+      const pot = add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.5, 24), new THREE.MeshStandardMaterial({ color: o.potColor || '#e8e2d9', roughness: 0.6 })));
+      pot.position.y = 0.25;
+      const leaf = new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true });
+      const r = seeded(hashString(String(o.id)));
+      for (let i = 0; i < 6; i++) {
+        const b = add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + r() * 0.12, 0), leaf));
+        b.position.set((r() - 0.5) * 0.45, 0.75 + r() * 0.6, (r() - 0.5) * 0.45);
+      }
+      break;
+    }
+    case 'tree': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.2, 10), new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.9 }))).position.y = 0.6;
+      const leaf = new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
+      [[1.0, 1.3], [0.8, 1.9], [0.55, 2.45]].forEach(([rad, y]) => (add(new THREE.Mesh(new THREE.ConeGeometry(rad, 1.1, 8), leaf)).position.y = y));
+      break;
+    }
+    case 'bench': {
+      const c = std({ roughness: 0.6 });
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.45), c)).position.y = 0.45;
+      [-0.7, 0.7].forEach((x) => (add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.4), new THREE.MeshStandardMaterial({ color: '#2b2b33', metalness: 0.6, roughness: 0.4 }))).position.set(x, 0.225, 0)));
+      break;
+    }
+    case 'shelf': {
+      const wood = std({ roughness: 0.7 });
+      const W = 1.8;
+      const H = 2.1;
+      [-W / 2, W / 2].forEach((x) => (add(new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.35), wood)).position.set(x, H / 2, 0)));
+      const r = seeded(hashString(String(o.id)));
+      for (let s = 0; s < 4; s++) {
+        const y = 0.05 + s * 0.52;
+        add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.35), wood)).position.set(0, y, 0);
+        let x = -W / 2 + 0.08;
+        while (x < W / 2 - 0.12) {
+          const bw = 0.05 + r() * 0.06;
+          const bh = 0.28 + r() * 0.14;
+          const book = add(new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.24), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(r(), 0.45 + r() * 0.3, 0.3 + r() * 0.25), roughness: 0.7 })));
+          book.position.set(x + bw / 2, y + 0.025 + bh / 2, 0.02);
+          x += bw + 0.008;
+        }
+      }
+      add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.35), wood)).position.set(0, H, 0);
+      break;
+    }
+    case 'frame': {
+      // A picture frame on a wall: the picture is the artwork or book cover you choose.
+      const W = 1.2;
+      const H = 1.6;
+      const frame = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.35 });
+      [[0, H / 2, W + 0.12, 0.08], [0, -H / 2, W + 0.12, 0.08], [-W / 2, 0, 0.08, H], [W / 2, 0, 0.08, H]].forEach(([x, y, w, h]) => {
+        const m = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), frame));
+        m.position.set(x, y + 1.6, 0.03);
+      });
+      const art = new THREE.Group();
+      mediaPlane(o.url, 'image', art, ctx.videos, hashString(String(o.id)), [W - 0.02, H - 0.02]);
+      art.position.set(0, 1.6, 0.035);
+      add(art);
+      if (o.text) add(textPlane(o.text, { color: '#ffffff', font: '600 56px system-ui, sans-serif' }, 0.14)).position.set(0, 0.62, 0.04);
+      break;
+    }
+    case 'screen': {
+      const bezel = add(new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.5, 0.08), new THREE.MeshStandardMaterial({ color: '#0d0d12', metalness: 0.6, roughness: 0.3 })));
+      bezel.position.y = 1.75;
+      const media = new THREE.Group();
+      const kind = o.fileType === 'png' || o.fileType === 'jpg' ? 'image' : 'video';
+      mediaPlane(o.url, kind, media, ctx.videos, hashString(String(o.id)), [2.36, 1.33]);
+      media.position.set(0, 1.75, 0.045);
+      add(media);
+      if (o.stand !== false) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 12), new THREE.MeshStandardMaterial({ color: '#30303a', metalness: 0.7 }))).position.y = 0.5;
+      break;
+    }
+    case 'neon': {
+      if (o.text) {
+        const m = add(neonText(o.text, o.color || '#ff4fd8'));
+        m.position.y = 0.25;
+      } else {
+        const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.03, 12, 80), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+        ring.position.y = 0.6;
+      }
+      break;
+    }
+    case 'banner': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.1, 8).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#c9c9d1', metalness: 0.8 }))).position.y = 3;
+      const { canvas } = textCanvas(o.text || 'Your brand', { color: '#ffffff', bg: o.color || '#8b7cff', font: 'bold 80px system-ui, sans-serif', width: 512, padding: 60 });
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 1280;
+      const g = cv.getContext('2d');
+      g.fillStyle = o.color || '#8b7cff';
+      g.fillRect(0, 0, 512, 1280);
+      g.drawImage(canvas, 0, 640 - canvas.height / 2);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const b = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 2.5), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 })));
+      b.position.y = 1.72;
+      break;
+    }
+    case 'rug': {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = 'rgba(0,0,0,0.25)';
+      for (let i = 1; i < 5; i++) {
+        g.lineWidth = 6;
+        g.beginPath();
+        g.arc(128, 128, i * 26, 0, Math.PI * 2);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.02, 64), new THREE.MeshStandardMaterial({ color, map: tex, roughness: 1 }))).position.y = 0.01;
+      break;
+    }
+    case 'platform': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 0.2, 64), std({ roughness: 0.35, metalness: 0.3 }))).position.y = 0.1;
+      add(new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.02, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: o.glow || '#5be3f0', toneMapped: false }))).position.y = 0.2;
+      break;
+    }
+    case 'counter': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.7), std({ roughness: 0.5 }))).position.y = 0.5;
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 0.8), new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.25 }))).position.y = 1.03;
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.04, 0.01), new THREE.MeshBasicMaterial({ color: o.glow || '#ffb547', toneMapped: false }))).position.set(0, 0.85, 0.351);
+      break;
+    }
+    case 'spotlight': {
+      const s = new THREE.SpotLight(color, (o.intensity ?? 1) * 30, 14, Math.PI / 7, 0.45, 1.5);
+      s.position.set(0, 4, 0);
+      s.castShadow = true;
+      s.shadow.mapSize.set(512, 512);
+      s.target.position.set(0, 0, 0);
+      add(s);
+      add(s.target);
+      const cone = add(new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 32, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+      cone.position.y = 2;
+      cone.userData.noShadow = true;
+      if (ctx.editor) add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.25, 16), new THREE.MeshStandardMaterial({ color: '#222' }))).position.y = 4;
+      break;
+    }
     default:
       add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), std()));
   }
+
+  // Solid things cast and catch shadows; glows, text and see-through parts don't.
+  holder.traverse((m) => {
+    if (!m.isMesh || m.userData.noShadow) return;
+    const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+    const solid = mat && !mat.transparent && !mat.isMeshBasicMaterial;
+    m.castShadow = solid;
+    m.receiveShadow = solid;
+  });
 
   const p = o.position || [0, 0, 0];
   const r = o.rotation || [0, 0, 0];
@@ -305,13 +627,33 @@ export function createWorld(data, { editor = false } = {}) {
   const root = new THREE.Group(); // everything visitors see; scaled down for AR tabletop view
   scene.add(root);
   scene.background = new THREE.Color(env.sky);
-  if (env.fog) scene.fog = new THREE.Fog(env.sky, 12, 45);
+  if (env.fog) scene.fog = new THREE.Fog(env.horizon || env.sky, 12, 45);
+
+  // Gradient sky: zenith colour fading to a lighter horizon
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(120, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: { top: { value: new THREE.Color(env.sky) }, bottom: { value: new THREE.Color(env.horizon || env.sky) } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + 0.08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.8)), 1.0); }',
+    }),
+  );
+  sky.name = 'sky';
+  sky.renderOrder = -1;
+  scene.add(sky);
 
   // Lighting
   const hemi = new THREE.HemisphereLight(0xffffff, 0x222233, env.light === 'night' ? 0.5 : 1.0);
   root.add(hemi);
   const sun = new THREE.DirectionalLight(env.light === 'sunset' ? 0xffc49a : 0xffffff, env.light === 'night' ? 0.4 : 1.6);
   sun.position.set(6, 10, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  const reach = Math.min(20, env.size || 30);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
+  sun.shadow.bias = -0.0005;
   root.add(sun);
   if (env.light === 'studio') {
     const rim = new THREE.DirectionalLight(0x88ccff, 0.8);
@@ -325,8 +667,19 @@ export function createWorld(data, { editor = false } = {}) {
     new THREE.MeshStandardMaterial({ color: env.floor, roughness: 0.95 }),
   );
   floor.name = 'floor';
+  floor.receiveShadow = true;
+  const style = env.floorStyle || 'plain';
+  if (style !== 'plain') {
+    const tex = floorTexture(style);
+    const reps = ((env.size || 30) * 2) / (style === 'wood' ? 4 : style === 'grass' || style === 'sand' ? 3 : 6);
+    tex.repeat.set(reps, reps);
+    floor.material.map = tex;
+    floor.material.roughness = style === 'polished' ? 0.28 : style === 'wood' ? 0.65 : 0.95;
+    floor.material.metalness = style === 'polished' ? 0.25 : 0;
+    floor.material.needsUpdate = true;
+  }
   root.add(floor);
-  if (env.grid !== false) {
+  if (env.grid === true || (env.grid !== false && (env.floorStyle || 'plain') === 'plain')) {
     const grid = new THREE.GridHelper((env.size || 30) * 2, (env.size || 30), 0xffffff, 0xffffff);
     grid.material.transparent = true;
     grid.material.opacity = 0.06;
@@ -398,7 +751,7 @@ export function createWorld(data, { editor = false } = {}) {
     disposeTree(scene);
   }
 
-  return { scene, root, floor, objects, update, replaceObject, removeObject, dispose, ctx, env };
+  return { scene, root, floor, sky, objects, update, replaceObject, removeObject, dispose, ctx, env };
 }
 
 function disposeTree(obj) {
@@ -426,6 +779,9 @@ export function runExperience(container, data, { onExit } = {}) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.xr.enabled = true;
   container.appendChild(renderer.domElement);
 
@@ -736,6 +1092,7 @@ export function runExperience(container, data, { onExit } = {}) {
     if (ar) {
       scene.background = null;
       floor.visible = false;
+      world.sky.visible = false;
       root.scale.setScalar(0.08);
       root.position.set(-start.x * 0.08, 0.8, -start.z * 0.08 - 1.2);
       rig.position.set(0, 0, 0);
@@ -746,6 +1103,7 @@ export function runExperience(container, data, { onExit } = {}) {
   renderer.xr.addEventListener('sessionend', () => {
     scene.background = new THREE.Color(world.env.sky);
     floor.visible = true;
+    world.sky.visible = true;
     root.scale.setScalar(1);
     root.position.set(0, 0, 0);
     vrHud.visible = false;
