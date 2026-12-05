@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -312,13 +313,17 @@ export async function loadModelFile(source, fileName = source.name) {
       })
       return { object: obj, animations: [] }
     }
+    if (name.endsWith('.fbx')) {
+      const fbx = await new FBXLoader().loadAsync(url)
+      return { object: fbx, animations: fbx.animations || [] }
+    }
     if (name.endsWith('.stl')) {
       const geo = await new STLLoader().loadAsync(url)
       geo.computeVertexNormals()
       const color = geo.hasColors ? 0xffffff : 0xcfd8e3
       return { object: new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, vertexColors: !!geo.hasColors, metalness: 0.35, roughness: 0.4 })), animations: [] }
     }
-    throw new Error('Use a .glb, .gltf, .obj or .stl model.')
+    throw new Error('Use a .glb, .gltf, .fbx, .obj or .stl model.')
   } finally {
     if (!isUrl) URL.revokeObjectURL(url)
   }

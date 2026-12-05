@@ -668,8 +668,8 @@ export default function HologramStudio({ onClose, start }) {
                         <option value="model">Product or model</option>
                       </select>
                       <label style={{ ...btn(), flex: 1, textAlign: 'center' }}>
-                        + Add .glb / .obj / .stl
-                        <input type="file" accept=".glb,.gltf,.obj,.stl" hidden onChange={(e) => { uploadModel(e.target.files[0], (a) => set({ modelId: a.id, animClip: 0 })); e.target.value = '' }} />
+                        + Add .glb / .fbx / .obj / .stl
+                        <input type="file" accept=".glb,.gltf,.fbx,.obj,.stl" hidden onChange={(e) => { uploadModel(e.target.files[0], (a) => set({ modelId: a.id, animClip: 0 })); e.target.value = '' }} />
                       </label>
                     </div>
                     {s.modelId && <button style={{ ...btn(), fontSize: 12 }} onClick={() => deleteAsset(s.modelId)}>Remove this one from the library</button>}

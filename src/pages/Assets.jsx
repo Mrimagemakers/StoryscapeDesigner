@@ -22,7 +22,7 @@ const fileTypes = ['glb', 'gltf', 'usdz', 'obj', 'fbx', 'png', 'mp4', 'mp3'];
 // 3D models and PNG logos can be opened straight in Hologram Studio.
 function hologramLink(asset) {
   if (!asset.file_url) return null;
-  if (['glb', 'gltf', 'obj'].includes(asset.file_type)) return `/hologram-studio?model=${encodeURIComponent('cloud:' + asset.id)}`;
+  if (['glb', 'gltf', 'obj', 'fbx'].includes(asset.file_type)) return `/hologram-studio?model=${encodeURIComponent('cloud:' + asset.id)}`;
   if (asset.file_type === 'png') return `/hologram-studio?image=${encodeURIComponent(asset.file_url)}`;
   return null;
 }

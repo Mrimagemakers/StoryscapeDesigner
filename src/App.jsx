@@ -19,6 +19,11 @@ import PublicPreview from './pages/PublicPreview';
 import VRBrowser from './pages/VRBrowser';
 import BookDesigner from './pages/BookDesigner';
 import HologramStudioPage from './pages/HologramStudioPage';
+import DesignSources from './pages/DesignSources';
+import { lazy, Suspense } from 'react';
+
+// The WebXR Designer loads only when opened.
+const XRDesigner = lazy(() => import('./pages/XRDesigner'));
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -56,8 +61,17 @@ const AuthenticatedApp = () => {
         <Route path="/templates" element={<Templates />} />
         <Route path="/vr-browser" element={<VRBrowser />} />
         <Route path="/book-designer" element={<BookDesigner />} />
+        <Route path="/design-sources" element={<DesignSources />} />
       </Route>
       <Route path="/hologram-studio" element={<HologramStudioPage />} />
+      <Route
+        path="/xr-designer"
+        element={
+          <Suspense fallback={<div className="fixed inset-0 flex items-center justify-center bg-background text-xs text-muted-foreground">Loading WebXR Designer...</div>}>
+            <XRDesigner />
+          </Suspense>
+        }
+      />
       <Route path="/preview" element={<PublicPreview />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
