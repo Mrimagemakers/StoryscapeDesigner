@@ -1,0 +1,51 @@
+# Builds the app and publishes it to GitHub Pages whenever main changes.
+# The live app's data, sign-in and backend functions stay on Base44
+# (story-scape-live.base44.app); this copy talks to it.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_BASE44_APP_ID: 6b147142c9639d7b84fbf23d
+          VITE_BASE44_APP_BASE_URL: https://story-scape-live.base44.app
+          VITE_BASE44_SERVER_URL: https://base44.app
+      # Single-page app: send unknown paths (like /StoryscapeDesigner/assets-page) to the app.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

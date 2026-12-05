@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // GitHub Pages serves the site from /<repo>/; Base44 hosting uses the root.
+  base: process.env.VITE_BASE_PATH || '/',
   logLevel: 'error', // Suppress warnings, only show errors
   plugins: [
     base44({
