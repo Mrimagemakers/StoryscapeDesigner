@@ -18,6 +18,7 @@ import Templates from './pages/Templates';
 import PublicPreview from './pages/PublicPreview';
 import VRBrowser from './pages/VRBrowser';
 import BookDesigner from './pages/BookDesigner';
+import HologramStudioPage from './pages/HologramStudioPage';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -56,6 +57,7 @@ const AuthenticatedApp = () => {
         <Route path="/vr-browser" element={<VRBrowser />} />
         <Route path="/book-designer" element={<BookDesigner />} />
       </Route>
+      <Route path="/hologram-studio" element={<HologramStudioPage />} />
       <Route path="/preview" element={<PublicPreview />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
