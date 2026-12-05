@@ -115,3 +115,24 @@
 ::-webkit-scrollbar-track { background: hsl(222, 44%, 7%); }
 ::-webkit-scrollbar-thumb { background: hsl(222, 30%, 20%); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: hsl(174, 100%, 50%); }
+/* Hologram Studio: controls on the left scroll on their own, preview stays in view. */
+.holo-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  flex: 1;
+  min-height: 0;
+}
+.holo-layout > aside {
+  overflow-y: auto;
+  min-height: 0;
+}
+@media (max-width: 820px) {
+  .holo-layout {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .holo-layout > aside {
+    overflow: visible;
+    order: 2;
+  }
+}
