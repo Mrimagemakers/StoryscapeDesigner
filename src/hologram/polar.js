@@ -104,3 +104,93 @@ export function drawPolar(ctx, polar, map, size, image) {
   ctx.putImageData(img, 0, 0)
   return img
 }
+
+// ─── High-quality conversion ────────────────────────────────────────────────
+// Each LED position on the fan covers a small wedge of the picture. Instead of
+// reading one pixel, average a grid of samples across the wedge in linear light
+// (so edges are smooth and don't shimmer), then apply the look and reduce to the
+// fan's 64 levels with ordered dithering that shifts every frame (so gradients
+// don't band).
+
+const SRGB_TO_LINEAR = new Float32Array(256)
+for (let i = 0; i < 256; i++) {
+  const c = i / 255
+  SRGB_TO_LINEAR[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+}
+const LINEAR_TO_SRGB = new Uint8ClampedArray(4096)
+for (let i = 0; i < 4096; i++) {
+  const c = i / 4095
+  LINEAR_TO_SRGB[i] = 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
+}
+// 4 × 4 Bayer matrix, values 0..15
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+// flipY: true when row 0 of the picture is the top (2D canvas); false when it is
+// the bottom (WebGL renders). grid: samples per side of each wedge (1 = fast).
+export function makeHQSampler(size, { flipY = false, grid = 4 } = {}) {
+  const K = grid * grid
+  const table = new Int32Array(LINES * LEDS * K)
+  const c = size / 2
+  let n = 0
+  for (let line = 0; line < LINES; line++) {
+    for (let ring = 0; ring < LEDS; ring++) {
+      for (let gy = 0; gy < grid; gy++) {
+        for (let gx = 0; gx < grid; gx++) {
+          const a = ((line + (gx + 0.5) / grid - 0.5) / LINES) * Math.PI * 2
+          const r = ((ring + (gy + 0.5) / grid) / LEDS) * c
+          const x = Math.min(size - 1, Math.max(0, Math.floor(c + r * Math.cos(a))))
+          let y = Math.min(size - 1, Math.max(0, Math.floor(c + r * Math.sin(a))))
+          if (flipY) y = size - 1 - y
+          table[n++] = (y * size + x) * 4
+        }
+      }
+    }
+  }
+  return { table, K }
+}
+
+// look: { brightness, gamma, cutoff, saturation, dither }
+export function samplePolarHQ(rgba, hq, look, out = newPolar(), frame = 0) {
+  const { table, K } = hq
+  const lut = makeCurve(look)
+  const sat = look.saturation ?? 1.15
+  const dither = look.dither !== false
+  const shift = (frame * 7) & 15
+  const inv = 1 / K
+  for (let cell = 0, t = 0, o = 0; cell < LINES * LEDS; cell++, o += 3) {
+    let r = 0
+    let g = 0
+    let b = 0
+    for (let k = 0; k < K; k++, t++) {
+      const p = table[t]
+      r += SRGB_TO_LINEAR[rgba[p]]
+      g += SRGB_TO_LINEAR[rgba[p + 1]]
+      b += SRGB_TO_LINEAR[rgba[p + 2]]
+    }
+    let R = LINEAR_TO_SRGB[Math.min(4095, (r * inv * 4095) | 0)]
+    let G = LINEAR_TO_SRGB[Math.min(4095, (g * inv * 4095) | 0)]
+    let B = LINEAR_TO_SRGB[Math.min(4095, (b * inv * 4095) | 0)]
+    if (sat !== 1) {
+      const l = 0.2126 * R + 0.7152 * G + 0.0722 * B
+      R = l + (R - l) * sat
+      G = l + (G - l) * sat
+      B = l + (B - l) * sat
+    }
+    R = lut[R < 0 ? 0 : R > 255 ? 255 : R | 0]
+    G = lut[G < 0 ? 0 : G > 255 ? 255 : G | 0]
+    B = lut[B < 0 ? 0 : B > 255 ? 255 : B | 0]
+    if (dither) {
+      const line = (cell / LEDS) | 0
+      const ring = cell - line * LEDS
+      const d = ((BAYER[(((line & 3) << 2) | (ring & 3))] + shift) & 15) / 16
+      out[o] = R ? Math.min(63, Math.floor((R * 63) / 255 + d)) * 4 : 0
+      out[o + 1] = G ? Math.min(63, Math.floor((G * 63) / 255 + d)) * 4 : 0
+      out[o + 2] = B ? Math.min(63, Math.floor((B * 63) / 255 + d)) * 4 : 0
+    } else {
+      out[o] = R
+      out[o + 1] = G
+      out[o + 2] = B
+    }
+  }
+  return out
+}
