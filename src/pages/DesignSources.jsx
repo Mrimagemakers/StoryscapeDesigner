@@ -214,7 +214,8 @@ function CanvaPanel() {
   const [rowState, setRowState] = useState({});
   const [category, setCategory] = useState('logos');
   const [msg, setMsg] = useState({ text: '' });
-  const redirect = `${window.location.origin}/design-sources`;
+  // Includes the site's base path so it also works when hosted in a sub-folder (GitHub Pages).
+  const redirect = `${window.location.origin}${import.meta.env.BASE_URL}design-sources`;
 
   const load = useCallback(async (q = '', continuation = null) => {
     try {

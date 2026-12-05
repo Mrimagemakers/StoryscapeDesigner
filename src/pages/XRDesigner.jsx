@@ -156,7 +156,7 @@ function MediaPicker({ open, onClose, kind, onPick }) {
             <Button type="submit" variant="outline">Use link</Button>
           </form>
           {kind === 'model' && (
-            <a href="/design-sources" className="text-sm text-primary inline-flex items-center gap-1"><Sparkles className="w-4 h-4" />Generate with Meshy</a>
+            <a href={`${import.meta.env.BASE_URL}design-sources`} className="text-sm text-primary inline-flex items-center gap-1"><Sparkles className="w-4 h-4" />Generate with Meshy</a>
           )}
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
