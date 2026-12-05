@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createHoloScene, RENDER_SIZE, makeShape, makeText, makeImageObject, loadModelFile } from '../hologram/scene.js'
-import { makeSampler, makeCurve, samplePolar, applyCalibration, makePreviewMap, drawPolar, COLOR_ORDERS } from '../hologram/polar.js'
+import { makeHQSampler, samplePolarHQ, applyCalibration, makePreviewMap, drawPolar, COLOR_ORDERS } from '../hologram/polar.js'
+import { MEDIA_ACCEPT, loadClip, disposeClip, clipLength, seekClip, drawClip, locate, sourceTime, CLIP_DEFAULTS } from '../hologram/media.js'
 import { encodeFrame, buildFile, parseFile, newPolar, FRAME_BYTES, HEADER_BYTES } from '../hologram/fanFormat.js'
 import { drawTestPattern } from '../hologram/pattern.js'
 import { addAsset, listAssets, getAsset, removeAsset } from '../hologram/cloudLibrary.js'
@@ -56,7 +57,8 @@ const DEFAULTS = {
   zoom: 1,
   duration: 10,
 }
-const LOOK = { fps: 30, brightness: 1, gamma: 1, cutoff: 8 }
+// quality: 'high' averages 16 samples per LED and dithers to the fan's 64 levels.
+const LOOK = { fps: 30, brightness: 1, gamma: 1, cutoff: 8, saturation: 1.15, quality: 'high' }
 const BRAND = { name: 'PenGame', tagline: 'Stories that come alive', cta: 'Visit Booth 214', primary: '#ffc21a', accent: '#5eead4', logoUrl: '', productId: '' }
 const DEFAULT_CALIB = { rotate: 0, mirror: false, colorOrder: 'RGB' }
 const DEFAULT_JOB = { client: '', event: '', project: 'Hologram' }
@@ -243,24 +245,31 @@ export default function HologramStudio({ onClose, start }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(null) // { label, done, total }
   const [playback, setPlayback] = useState(null) // { name, file }
-  const [panel, setPanel] = useState('create') // create | brand
+  const [panel, setPanel] = useState('create') // create | brand | convert
+  const [media, setMedia] = useState([]) // clips to convert, played one after another
+  const [mediaActive, setMediaActive] = useState(0)
   const [xrClip, setXrClip] = useState(null)
 
   const canvasRef = useRef(null)
   const holoRef = useRef(null)
   const stateRef = useRef(null)
-  stateRef.current = { s, seq, solo, look, playback }
+  stateRef.current = { s, seq, solo, look, playback, panel, media, mediaActive }
   const pausedRef = useRef(false)
   useEffect(() => {
     pausedRef.current = !!xrClip // the showroom does its own drawing
   }, [xrClip])
 
-  const sampler = useMemo(() => makeSampler(RENDER_SIZE), [])
+  const grid = look.quality === 'high' ? 4 : 1
+  const sampler = useMemo(() => makeHQSampler(RENDER_SIZE, { grid }), [grid]) // 3D renders (row 0 at the bottom)
+  const mediaSampler = useMemo(() => makeHQSampler(RENDER_SIZE, { grid, flipY: true }), [grid]) // pictures (row 0 at the top)
   const previewMap = useMemo(() => makePreviewMap(PREVIEW), [])
   const pattern = useMemo(() => drawTestPattern(RENDER_SIZE), [])
-  const curve = useMemo(() => makeCurve(look), [look])
-  const curveRef = useRef(curve)
-  curveRef.current = curve
+  const mediaCtx = useMemo(() => {
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = RENDER_SIZE
+    return cv.getContext('2d', { willReadFrequently: true })
+  }, [])
+  const frameNo = useRef(0)
 
   const refreshAssets = useCallback(() => {
     listAssets().then(setAssets).catch(() => setAssets([]))
@@ -321,6 +330,30 @@ export default function HologramStudio({ onClose, start }) {
 
   // Draws one moment of the hologram into a polar image (what the fan shows).
   const renderAt = useCallback((T, polar, st) => {
+    frameNo.current++
+    if (st.panel === 'convert') {
+      // Media: the export passes the exact clip and moment; the preview shows the selected clip.
+      let at = st.mediaAt
+      if (!at) {
+        const clip = st.media[st.mediaActive] || st.media[0]
+        if (!clip) return polar.fill(0)
+        const len = clipLength(clip)
+        at = { clip, t: T % len, len }
+        const v = clip.video
+        if (v) {
+          const cs = clip.settings
+          const end = Math.min(cs.trimEnd ?? clip.duration, clip.duration)
+          if (v.currentTime < cs.trimStart - 0.05 || v.currentTime > end) v.currentTime = cs.trimStart
+        }
+      }
+      if (at.clip.kind === 'bin') {
+        const k = Math.floor(sourceTime(at.clip, at.t) * 30) % at.clip.bin.frameCount
+        return at.clip.bin.frame(k, polar)
+      }
+      drawClip(mediaCtx, RENDER_SIZE, at.clip, at.t, at.len)
+      const px = mediaCtx.getImageData(0, 0, RENDER_SIZE, RENDER_SIZE).data
+      return samplePolarHQ(px, mediaSampler, st.look, polar, frameNo.current)
+    }
     const at = timeline(T, st.s, st.seq, st.solo)
     let pixels = pattern
     if (at.source !== 'test') {
@@ -329,8 +362,8 @@ export default function HologramStudio({ onClose, start }) {
       holo.pose(at.local, at.m, at.index, at.enter)
       pixels = holo.render()
     }
-    return samplePolar(pixels, sampler, curveRef.current, polar)
-  }, [pattern, sampler])
+    return samplePolarHQ(pixels, sampler, st.look, polar, frameNo.current)
+  }, [pattern, sampler, mediaSampler, mediaCtx])
 
   // Live preview.
   useEffect(() => {
@@ -354,7 +387,10 @@ export default function HologramStudio({ onClose, start }) {
     return () => cancelAnimationFrame(raf)
   }, [previewMap, renderAt])
 
-  const totalSeconds = seq.on && seq.scenes.length ? seq.scenes.reduce((a, sc) => a + sc.settings.duration, 0) : s.duration
+  const mediaSeconds = media.reduce((a, c) => a + clipLength(c), 0)
+  const totalSeconds = panel === 'convert'
+    ? Math.max(0.1, mediaSeconds)
+    : seq.on && seq.scenes.length ? seq.scenes.reduce((a, sc) => a + sc.settings.duration, 0) : s.duration
   const frameCount = Math.max(1, Math.round(totalSeconds * look.fps))
   const sizeMb = ((HEADER_BYTES + (frameCount + 1) * FRAME_BYTES) / 1048576).toFixed(1)
   const baseName = [slug(job.client), slug(job.event), slug(job.project) || 'hologram'].filter(Boolean).join('-')
@@ -363,8 +399,16 @@ export default function HologramStudio({ onClose, start }) {
     pausedRef.current = true
     const st = { ...stateRef.current, solo: false }
     const polar = newPolar()
+    const converting = st.panel === 'convert'
+    if (converting) st.media.forEach((c) => c.video?.pause())
     try {
       for (let i = 0; i < count; i++) {
+        if (converting) {
+          // Step through the clips frame by frame so nothing is skipped.
+          const at = locate(st.media, i / fps)
+          await seekClip(at.clip, at.t)
+          st.mediaAt = at
+        }
         renderAt(i / fps, polar, st)
         perFrame(polar, i)
         if (i % 6 === 0) {
@@ -375,10 +419,15 @@ export default function HologramStudio({ onClose, start }) {
     } finally {
       setBusy(null)
       pausedRef.current = false
+      if (converting) st.media.forEach((c) => c.video?.play().catch(() => {}))
     }
   }
 
   async function exportBin() {
+    if (panel === 'convert' && !media.length) {
+      setNotice('Add a video, GIF, picture or .bin file to convert first.')
+      return
+    }
     const frames = []
     const cal = newPolar()
     try {
@@ -425,6 +474,65 @@ export default function HologramStudio({ onClose, start }) {
     download(new Blob(chunks, { type: type || 'video/webm' }), `${baseName}-preview.${ext}`)
     setNotice('Preview video saved. Send it to your client to approve before the event.')
   }
+
+  // ── Media to convert ──
+  async function addMedia(fileList) {
+    const files = [...(fileList || [])]
+    if (!files.length) return
+    setNotice('Opening…')
+    const added = []
+    for (const f of files) {
+      try {
+        if (/\.bin$/i.test(f.name)) {
+          const bin = parseFile(await f.arrayBuffer())
+          added.push({ kind: 'bin', name: f.name.replace(/\.bin$/i, ''), bin, duration: bin.frameCount / 30, width: 1, height: 1, settings: { ...CLIP_DEFAULTS } })
+        } else {
+          added.push(await loadClip(f))
+        }
+      } catch (err) {
+        setNotice(`${f.name}: ${err.message}`)
+      }
+    }
+    if (!added.length) return
+    const notes = added.map((c) => c.note).filter(Boolean)
+    setMedia((m) => {
+      setMediaActive(m.length + added.length - 1)
+      return [...m, ...added]
+    })
+    setNotice(notes[0] || `Added ${added.length} clip${added.length === 1 ? '' : 's'}. Adjust the fit below, then export.`)
+  }
+  const updateClip = (i, patch) => setMedia((m) => m.map((c, k) => (k === i ? { ...c, settings: { ...c.settings, ...patch } } : c)))
+  function removeClip(i) {
+    setMedia((m) => {
+      disposeClip(m[i])
+      return m.filter((_, k) => k !== i)
+    })
+    setMediaActive((a) => Math.max(0, Math.min(a, media.length - 2)))
+  }
+  function moveClip(i, d) {
+    const j = i + d
+    if (j < 0 || j >= media.length) return
+    setMedia((m) => {
+      const next = [...m]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    })
+    setMediaActive(j)
+  }
+  // Only the selected video plays in the preview, at its own speed.
+  useEffect(() => {
+    media.forEach((c, i) => {
+      const v = c.video
+      if (!v) return
+      if (panel === 'convert' && i === mediaActive) {
+        v.playbackRate = Math.max(0.0625, Math.min(4, c.settings.speed || 1))
+        v.play().catch(() => {})
+      } else v.pause()
+    })
+  }, [media, mediaActive, panel])
+  const mediaRef = useRef(media)
+  mediaRef.current = media
+  useEffect(() => () => mediaRef.current.forEach(disposeClip), [])
 
   function savePng() {
     canvasRef.current.toBlob((b) => b && download(b, `${baseName}-preview.png`), 'image/png')
@@ -562,6 +670,123 @@ export default function HologramStudio({ onClose, start }) {
     </select>
   )
 
+  const sel = media[mediaActive]
+  const convertPanel = (
+    <>
+      <div style={section}>
+        <p style={heading}>Convert media to a fan file</p>
+        <p style={hint}>Videos (.mp4, .webm, .mov), animated GIFs and WebP, pictures and existing .bin files. Add several to play them one after another in one .bin.</p>
+        <label
+          style={{ ...btn(), textAlign: 'center', padding: 14, borderStyle: 'dashed' }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); addMedia(e.dataTransfer.files) }}
+        >
+          + Add videos, GIFs, pictures or .bin files
+          <input type="file" multiple accept={`${MEDIA_ACCEPT},.bin`} hidden onChange={(e) => { addMedia(e.target.files); e.target.value = '' }} />
+        </label>
+        {media.map((c, i) => (
+          <div key={`${c.name}-${i}`} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button style={{ ...btn(i === mediaActive), padding: '6px 8px' }} onClick={() => setMediaActive(i)} aria-label={`Edit clip ${i + 1}`}>{i + 1}</button>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}>{c.name}</span>
+            <span style={{ fontSize: 12, color: '#b3a497' }}>{clipLength(c).toFixed(1)}s</span>
+            <button style={{ ...btn(), padding: '6px 8px' }} onClick={() => moveClip(i, -1)} aria-label="Move up">↑</button>
+            <button style={{ ...btn(), padding: '6px 8px' }} onClick={() => moveClip(i, 1)} aria-label="Move down">↓</button>
+            <button style={{ ...btn(), padding: '6px 8px' }} onClick={() => removeClip(i)} aria-label="Remove clip">✕</button>
+          </div>
+        ))}
+        {media.length > 1 && <p style={hint}>Total {mediaSeconds.toFixed(1)} s. The preview shows the selected clip; the export plays them all in order.</p>}
+      </div>
+
+      {sel && sel.kind !== 'bin' && (
+        <div style={section}>
+          <p style={heading}>Clip {mediaActive + 1}: fit and motion</p>
+          <label style={label}>
+            Fit
+            <select style={field} value={sel.settings.fit} onChange={(e) => updateClip(mediaActive, { fit: e.target.value })}>
+              <option value="contain">Whole picture inside the circle</option>
+              <option value="cover">Fill the circle (crops the corners)</option>
+            </select>
+          </label>
+          <Slider name="Zoom" value={sel.settings.zoom} min={0.3} max={3} step={0.05} unit="×" onChange={(v) => updateClip(mediaActive, { zoom: v })} />
+          <Slider name="Move left / right" value={sel.settings.x} min={-1} max={1} step={0.02} onChange={(v) => updateClip(mediaActive, { x: v })} />
+          <Slider name="Move up / down" value={sel.settings.y} min={-1} max={1} step={0.02} onChange={(v) => updateClip(mediaActive, { y: v })} />
+          <Slider name="Rotate" value={sel.settings.rotate} min={-180} max={180} step={1} unit="°" onChange={(v) => updateClip(mediaActive, { rotate: v })} />
+          <Slider name="Spin (turns during the clip)" value={sel.settings.spin} min={-4} max={4} step={1} onChange={(v) => updateClip(mediaActive, { spin: v })} />
+          {sel.kind === 'image' ? (
+            <Slider name="Length" value={sel.settings.seconds} min={1} max={60} step={0.5} unit=" s" onChange={(v) => updateClip(mediaActive, { seconds: v })} />
+          ) : (
+            <>
+              <Slider name="Speed" value={sel.settings.speed} min={0.25} max={3} step={0.05} unit="×" onChange={(v) => updateClip(mediaActive, { speed: v })} />
+              <Slider name="Start at" value={Number(sel.settings.trimStart.toFixed(1))} min={0} max={Math.max(0, Number((sel.duration - 0.2).toFixed(1)))} step={0.1} unit=" s" onChange={(v) => updateClip(mediaActive, { trimStart: v })} />
+              <Slider name="End at" value={Number((sel.settings.trimEnd ?? sel.duration).toFixed(1))} min={0.2} max={Number(sel.duration.toFixed(1))} step={0.1} unit=" s" onChange={(v) => updateClip(mediaActive, { trimEnd: v })} />
+            </>
+          )}
+        </div>
+      )}
+
+      {sel && sel.kind !== 'bin' && (
+        <div style={section}>
+          <p style={heading}>Remove the background</p>
+          <label style={label}>
+            Make this see-through (black on the fan)
+            <select style={field} value={sel.settings.key} onChange={(e) => updateClip(mediaActive, { key: e.target.value })}>
+              <option value="none">Nothing, keep the whole picture</option>
+              <option value="black">Dark background</option>
+              <option value="white">White background</option>
+              <option value="green">Green screen</option>
+              <option value="color">A colour I pick</option>
+            </select>
+          </label>
+          {sel.settings.key === 'color' && <Color name="Background colour" value={sel.settings.keyColor} onChange={(v) => updateClip(mediaActive, { keyColor: v })} />}
+          {sel.settings.key !== 'none' && (
+            <Slider name="How much to remove" value={sel.settings.keyTolerance} min={0.05} max={0.8} step={0.01} onChange={(v) => updateClip(mediaActive, { keyTolerance: v })} />
+          )}
+          <p style={hint}>Holograms look best with the subject on pure black. Videos made for hologram fans usually already have a black background.</p>
+        </div>
+      )}
+      {sel && sel.kind === 'bin' && (
+        <div style={section}>
+          <p style={heading}>Clip {mediaActive + 1}: existing fan file</p>
+          <p style={hint}>{sel.bin.frameCount} frames. It is copied as it is, so you can join fan files into one playlist.</p>
+          <Slider name="Speed" value={sel.settings.speed} min={0.25} max={3} step={0.05} unit="×" onChange={(v) => updateClip(mediaActive, { speed: v })} />
+        </div>
+      )}
+    </>
+  )
+  const lookSection = (
+              <div style={section}>
+                <p style={heading}>Length and look</p>
+                {panel !== 'convert' && <Slider name={seq.on ? 'Scene length' : 'Loop length'} value={s.duration} min={2} max={60} step={0.5} unit=" s" onChange={(v) => set({ duration: v })} />}
+                <Slider name="Frames per second" value={look.fps} min={10} max={30} step={1} onChange={(v) => setLook({ ...look, fps: v })} />
+                <Slider name="Brightness" value={look.brightness} min={0.5} max={1.8} step={0.05} onChange={(v) => setLook({ ...look, brightness: v })} />
+                <Slider name="Contrast" value={look.gamma} min={0.6} max={2} step={0.05} onChange={(v) => setLook({ ...look, gamma: v })} />
+                <Slider name="Black cut-off" value={look.cutoff} min={0} max={40} step={1} onChange={(v) => setLook({ ...look, cutoff: v })} />
+                <Slider name="Colour boost" value={look.saturation ?? 1.15} min={0.6} max={1.8} step={0.05} onChange={(v) => setLook({ ...look, saturation: v })} unit="×" />
+                <label style={label}>
+                  Picture quality
+                  <select style={field} value={look.quality || 'high'} onChange={(e) => setLook({ ...look, quality: e.target.value })}>
+                    <option value="high">High: smooth edges, no colour banding</option>
+                    <option value="fast">Fast: quicker to export, rougher edges</option>
+                  </select>
+                </label>
+                <p style={hint}>{frameCount} frames · about {sizeMb} MB. Raise the cut-off to remove faint haze around the object.</p>
+              </div>
+  )
+  const calibSection = (
+              <div style={section}>
+                <p style={heading}>Fan calibration</p>
+                <Slider name="Rotate" value={calib.rotate} min={0} max={359} step={1} unit="°" onChange={(v) => setCal({ rotate: v })} />
+                <Check name="Mirror" value={calib.mirror} onChange={(v) => setCal({ mirror: v })} />
+                <label style={label}>
+                  Colour order
+                  <select style={field} value={calib.colorOrder} onChange={(e) => setCal({ colorOrder: e.target.value })}>
+                    {COLOR_ORDERS.map((o) => <option key={o} value={o}>{o}{o === 'RGB' ? ' (as the sample files)' : ''}</option>)}
+                  </select>
+                </label>
+                <p style={hint}>Matches the sample files by default. Only change it if the test pattern looks wrong on your fan. Saved on this device.</p>
+              </div>
+  )
+
   return (
     <div role="dialog" aria-modal="true" aria-label="Hologram Studio" style={{ position: 'fixed', inset: 0, zIndex: 21, background: '#140d0a', color: '#efe9e4', fontFamily: 'inherit', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid rgba(255,214,170,.12)', flexWrap: 'wrap' }}>
@@ -582,6 +807,7 @@ export default function HologramStudio({ onClose, start }) {
           <div style={{ display: 'flex', gap: 6 }}>
             <button style={{ ...btn(panel === 'create'), flex: 1 }} onClick={() => setPanel('create')}>Create</button>
             <button style={{ ...btn(panel === 'brand'), flex: 1 }} onClick={() => setPanel('brand')}>Brand ad builder</button>
+            <button style={{ ...btn(panel === 'convert'), flex: 1 }} onClick={() => setPanel('convert')}>Convert</button>
           </div>
 
           <div style={section}>
@@ -766,30 +992,12 @@ export default function HologramStudio({ onClose, start }) {
                 </div>
               )}
 
-              <div style={section}>
-                <p style={heading}>Length and look</p>
-                <Slider name={seq.on ? 'Scene length' : 'Loop length'} value={s.duration} min={2} max={60} step={0.5} unit=" s" onChange={(v) => set({ duration: v })} />
-                <Slider name="Frames per second" value={look.fps} min={10} max={30} step={1} onChange={(v) => setLook({ ...look, fps: v })} />
-                <Slider name="Brightness" value={look.brightness} min={0.5} max={1.8} step={0.05} onChange={(v) => setLook({ ...look, brightness: v })} />
-                <Slider name="Contrast" value={look.gamma} min={0.6} max={2} step={0.05} onChange={(v) => setLook({ ...look, gamma: v })} />
-                <Slider name="Black cut-off" value={look.cutoff} min={0} max={40} step={1} onChange={(v) => setLook({ ...look, cutoff: v })} />
-                <p style={hint}>{frameCount} frames · about {sizeMb} MB. Raise the cut-off to remove faint haze around the object.</p>
-              </div>
-
-              <div style={section}>
-                <p style={heading}>Fan calibration</p>
-                <Slider name="Rotate" value={calib.rotate} min={0} max={359} step={1} unit="°" onChange={(v) => setCal({ rotate: v })} />
-                <Check name="Mirror" value={calib.mirror} onChange={(v) => setCal({ mirror: v })} />
-                <label style={label}>
-                  Colour order
-                  <select style={field} value={calib.colorOrder} onChange={(e) => setCal({ colorOrder: e.target.value })}>
-                    {COLOR_ORDERS.map((o) => <option key={o} value={o}>{o}{o === 'RGB' ? ' (as the sample files)' : ''}</option>)}
-                  </select>
-                </label>
-                <p style={hint}>Matches the sample files by default. Only change it if the test pattern looks wrong on your fan. Saved on this device.</p>
-              </div>
             </>
           )}
+
+          {panel === 'convert' && convertPanel}
+          {lookSection}
+          {calibSection}
         </aside>
 
         <main style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 16, background: '#070505', minHeight: 0 }}>

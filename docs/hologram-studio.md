@@ -10,6 +10,25 @@ Open it from **Hologram Studio** in the sidebar (or go to `/hologram-studio`).
 - **3D text**, **shapes**, and a **test pattern** for calibration.
 - **Brand ad builder**: brand name, tagline, call to action, colours, logo and a spotlight model become a three-scene ad (logo reveal, spotlight, call to action). Scenes can be edited, reordered, copied and removed.
 
+## Converting videos, GIFs and pictures
+
+The **Convert** tab turns media into a fan file:
+
+- Add videos (.mp4, .webm, .mov), animated GIFs or WebP, pictures, and existing `.bin` files. Several clips play one after another in one `.bin`, so this also joins fan files into a playlist.
+- For each clip: fit (whole picture inside the circle, or fill it), zoom, position, rotation, spin, speed, start and end times, and background removal (dark, white, green screen or any colour).
+- Animated GIFs need Chrome or Edge. Videos need a format the browser plays (H.264 .mp4 or .webm).
+
+## Picture quality
+
+The fan shows 112 LEDs × 455 lines per turn with 64 levels per colour; that is fixed by the hardware. The studio gets the most out of it:
+
+- 3D is rendered at 896 × 896 (about 8 pixels per LED at the rim).
+- **High** quality averages 16 samples across each LED's wedge in linear light, so edges are smooth and don't shimmer as the blade turns.
+- Colours are reduced to 64 levels with ordered dithering that shifts every frame, so gradients don't band.
+- **Colour boost** keeps colours vivid on the LEDs; **Black cut-off** removes faint haze.
+
+**Fast** quality skips the averaging and dithering for quicker exports.
+
 ## Getting it onto the fan
 
 1. Export the **Test pattern** once and play it. TOP should be at the top, the R readable, red left, blue right, green bottom. If not, use *Fan calibration* (saved on the device).

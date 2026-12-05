@@ -11,7 +11,8 @@ import fontJson from 'three/examples/fonts/helvetiker_bold.typeface.json'
 // Renders hologram content off screen into a square, black-background picture.
 // Black means "LED off", so anything black disappears and the object floats in air.
 
-export const RENDER_SIZE = 448
+// Rendered at about 8 pixels per LED at the rim, then averaged down for clean edges.
+export const RENDER_SIZE = 896
 const font = new FontLoader().parse(fontJson)
 
 export function createHoloScene() {
